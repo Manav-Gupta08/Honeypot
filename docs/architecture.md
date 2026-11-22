@@ -1,0 +1,254 @@
+# Architecture
+
+This document describes how Honeypot is built today and why, and where the design is
+heading. Status markers distinguish what exists from what is planned. See the
+[roadmap](roadmap.md) for the full checklist.
+
+## Goals
+
+1. **One engine, many protocols.** Connection handling, limits, sessions, telemetry
+   and health are written once. A protocol plugin contains only protocol behaviour.
+2. **Safe by construction.** The platform never executes, fetches or stores what
+   attackers send. Every resource an attacker can consume is bounded.
+3. **Uniform, trustworthy data.** Every observation becomes a validated, versioned
+   event with the same envelope, whichever protocol produced it. Cross-protocol
+   analysis is only possible on top of this.
+4. **Runnable at every stage.** The platform ships in small increments, each fully
+   tested and documented.
+
+## Architectural style
+
+Honeypot is a **modular monolith**. A single Python process (the *sensor*) hosts the
+engine and any number of honeypot plugin instances. Modules have explicit boundaries
+and narrow interfaces, so parts can later move into separate processes without
+redesign:
+
+- plugins run in their own worker processes or containers for isolation,
+- sensors forward events to a central collector for distributed deployments.
+
+This is a deliberate choice against starting with microservices. Most deployments
+are a single host, and a distributed design from the start would add operational
+complexity, failure modes and debugging cost before there is a need for them.
+
+## Component overview
+
+```
+                     +----------------------------------------------+
+  configuration ---> |  Config manager (config/)                    |
+  (YAML)             |  strict loading, validated immutable models  |
+                     +----------------------+-----------------------+
+                                            |
+                     +----------------------v-----------------------+
+                     |  Engine (core/)                              |
+                     |  plan -> start plugins -> health loop -> stop|
+                     +---+-------------------+----------------------+
+                         |                   |
+          +--------------v------+   +--------v-----------------------------+
+          | Plugin registry     |   | Plugin instances (deception/)        |
+          | (plugins/)          |   |  HTTP honeypot, ...                  |
+          | discovery,          |   |  built on NetworkHoneypot            |
+          | validation, order   |   +--------+-----------------------------+
+          +---------------------+            | PluginContext (restricted)
+                                             v
+                     +----------------------------------------------+
+  attacker  <------> |  Connection manager (network/)               |
+  traffic            |  TCP/UDP listeners, TLS, admission control,  |
+                     |  timeouts, byte limits, amplification guard  |
+                     +----------------------+-----------------------+
+                                            |
+                     +----------------------v-----------------------+
+                     |  Session manager (sessions/)                 |
+                     |  session ids, envelope fields, lifecycle     |
+                     +----------------------+-----------------------+
+                                            | Event (validated)
+                     +----------------------v-----------------------+
+                     |  Event pipeline (telemetry/)                 |
+                     |  bounded queue -> dedup -> enrich -> batch   |
+                     |  -> retrying delivery to every sink          |
+                     +-----+----------------+---------------+-------+
+                           |                |               |
+                        console          JSON Lines       SQLite (storage/)
+                                                            |
+                                                  CLI: sessions, events
+```
+
+## Modules
+
+| Package | Responsibility |
+|---|---|
+| `honeypot.common` | Exceptions, text escaping and truncation, time helpers |
+| `honeypot.config` | Configuration models and the YAML loader |
+| `honeypot.telemetry` | Event schema, enrichment, pipeline and sinks |
+| `honeypot.storage` | SQLite schema, migrations, writer and read-only reader |
+| `honeypot.sessions` | Session lifecycle and event emission |
+| `honeypot.network` | TCP and UDP listeners, admission control, TLS |
+| `honeypot.plugins` | Plugin contract, `NetworkHoneypot` base class, registry |
+| `honeypot.core` | Engine, health reporting, logging setup |
+| `honeypot.deception.web` | Web attack detection, form parsing, the HTTP honeypot |
+| `honeypot.cli` | Command-line interface |
+
+Dependencies point downwards in the diagram. `common` depends on nothing. `telemetry`
+does not know about plugins. Plugins do not know about the pipeline or storage.
+
+## Lifecycle
+
+1. **Load configuration.** The loader rejects duplicate keys and files over 1 MiB.
+   Pydantic models validate the content and reject unknown keys. Relative paths are
+   resolved against the configuration file's directory.
+2. **Plan.** The registry looks up each enabled instance's plugin and validates its
+   `settings` against the plugin's settings model; for HTTP this loads the profile.
+   It checks the listen entries and sorts instances so that dependencies start first.
+   Any error stops startup before a port is opened.
+3. **Start.** The engine opens the sinks, starts the pipeline and creates the session
+   manager. It then starts each plugin with a `PluginContext`. When a plugin fails:
+   - the error is recorded,
+   - instances that depend on it are skipped,
+   - the other plugins continue.
+
+   If no plugin starts, the engine shuts down and reports an error.
+4. **Run.** Listeners accept traffic. A health loop polls every plugin and the
+   pipeline, and writes the status file atomically if one is configured.
+5. **Stop** on SIGINT or SIGTERM:
+   - plugins stop in reverse order, cancelling their handlers within a timeout,
+   - sessions still open are closed with reason `shutdown`,
+   - the pipeline drains within `shutdown_timeout_seconds`,
+   - the sinks are closed.
+
+## Data flow of one TCP connection
+
+1. The listener accepts the socket. The limiter checks it against total connections,
+   connections per source and the per-source token bucket. A refused connection is
+   closed at once and counted, and refusals are logged at a limited rate.
+2. A session opens and emits `session.started` and then `connection.opened`.
+3. The plugin's handler runs inside the session timeout. Reads are bounded by the
+   idle timeout and the per-session byte limit. The handler emits events through the
+   session.
+4. When the handler finishes, or a limit, error or shutdown ends it, the listener
+   emits `connection.closed` and then `session.ended`, each with a reason.
+
+UDP follows the same model. Datagrams from one source address and port share a
+session, and idle sessions expire.
+
+## Key design decisions
+
+Each decision records the choice, the reason and its consequences.
+
+**D1. Python with asyncio.** Python has the richest ecosystem for protocol parsing
+and security tooling, and it is the language of most existing honeypots, which makes
+contribution easier. asyncio handles tens of thousands of mostly idle connections in
+one process.
+*Consequence:* CPU-heavy work, such as future malware analysis, has to run in worker
+processes.
+
+**D2. Plugins as classes with declarative metadata.** The `PluginMetadata` dataclass
+declares:
+- protocols and default ports,
+- interaction levels,
+- a settings model,
+- dependencies,
+- resource needs,
+- security requirements.
+
+The registry validates the declaration before any code runs. Plugins are discovered
+through Python entry points, so third parties can ship plugins as ordinary packages.
+
+**D3. Restricted plugin context.** A plugin receives a `PluginContext` rather than
+the engine. It can create listeners and sessions for its own instance but cannot
+reach the pipeline, storage or other plugins. This keeps the API small and keeps
+future process isolation possible.
+
+**D4. Events only through sessions.** Every event is created by `Session.emit`, which
+fills in the envelope: sensor, honeypot, instance, session id, transport, protocol,
+source and destination. A plugin cannot emit an event without context, so every
+record is attributable.
+
+**D5. Validate events, truncate attacker strings.** Every payload is validated
+against the schema for its event type, so malformed records never reach storage.
+Attacker-controlled strings are truncated to fixed limits rather than rejected, so an
+oversized input never causes an observation to be lost.
+
+**D6. Non-blocking telemetry.** `emit()` never waits. Events go into a bounded queue.
+When the queue is full, events are dropped and counted, and the drop is logged at a
+limited rate. A slow sink must never slow down or stall a decoy service, because
+that would be both a fingerprint and a denial-of-service vector.
+
+**D7. SQLite and JSON Lines first.** Single-sensor deployments need no external
+services. SQLite runs in WAL mode on a dedicated thread, and command-line tools read
+it in read-only mode while the sensor is running. JSON Lines are easy to ship to any
+log platform. The sink interface lets PostgreSQL, OpenSearch or a message bus be
+added later without changes to the plugins.
+
+**D8. h11 for HTTP parsing.** h11 is a small, strict, well-tested HTTP/1.1 state
+machine with no I/O of its own. That makes it fit for hostile input, and it leaves
+the honeypot in full control of response bytes, which realistic fingerprints
+require. Full web frameworks were rejected: they normalise or reject unusual requests
+before the honeypot can record them.
+
+**D9. Data-driven application profiles.** Web applications are described in YAML
+with template files, not code. New decoys need no programming, and their content can
+be reviewed, so profiles stay consistent. Variables are escaped for the content type
+they are rendered into.
+
+**D10. Rule-based detection with bounded patterns.** Web attack classification uses
+named rules, each with a category, a confidence level and an evidence excerpt, so
+every finding is explainable. Every pattern is written to run in linear time and is
+tested against adversarial input.
+*Consequence:* detection is signature-based. Behavioural analytics are planned as a
+separate layer on top of the events.
+
+**D11. Strict, immutable configuration.** Configuration is validated in full before
+anything starts and cannot change while running. Typos fail loudly instead of
+silently using defaults.
+
+**D12. uv and a lockfile.** Dependency versions are locked, and the same lockfile
+drives local development, CI and the container image.
+
+## Interaction levels
+
+| Level | Meaning | Status |
+|---|---|---|
+| 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default`) |
+| 2 | Simulated application state and logic | Implemented (HTTP `wordpress`) |
+| 3 | Simulated operating system, filesystem and shell | Planned |
+| 4 | Disposable, isolated real environment | Planned |
+
+Plugins declare the levels they support, and each running instance reports the one
+it provides. The registry refuses a plugin that declares it executes untrusted code
+unless level 4 is among its supported levels.
+
+## Target architecture
+
+The full design grows the monolith into a control plane, a deception plane and an
+intelligence layer:
+
+- **Control plane:** a management API with authentication, role-based access control
+  and audit logging; plugin and deployment management. *Planned.*
+- **Deception plane:**
+  - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, SMB and more),
+  - database, IoT, industrial control system and cloud decoys,
+  - malware collection,
+  - client honeypots.
+
+  *HTTP implemented; the rest planned.*
+- **Telemetry:** a common event pipeline. *Implemented for a single sensor;
+  forwarding to a central collector is planned.*
+- **Intelligence:**
+  - behaviour analysis,
+  - cross-protocol correlation,
+  - MITRE ATT&CK mapping,
+  - threat intelligence enrichment,
+  - risk scoring with traceable evidence.
+
+  *Planned.*
+- **Dashboard:** investigation views over real backend data. *Planned.*
+- **Distributed deployment:** many sensors reporting to one central service. *Planned.*
+
+## Known limitations
+
+- One process hosts every plugin. Plugins are isolated from each other's failures but
+  not from each other's memory. Process-per-plugin isolation is planned.
+- Only HTTP/1.1 is served. HTTP/2 and HTTP/3 clients fall back to HTTP/1.1 or fail.
+- Detection is signature-based and works on single requests. Correlation across
+  requests and protocols is not implemented yet.
+- There is no management API or dashboard. Data is inspected with the command line,
+  or by consuming the JSON Lines and SQLite outputs.
