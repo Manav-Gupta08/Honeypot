@@ -1,0 +1,111 @@
+# Roadmap
+
+Development proceeds in phases. Each phase ends with a runnable platform, passing
+tests and updated documentation. An item is checked only when it meets the definition
+of done below.
+
+## Definition of done
+
+A feature is complete only when:
+
+- it is implemented,
+- its configuration is validated,
+- errors are handled,
+- its security requirements are met,
+- its automated tests pass,
+- it is documented, including its limitations,
+- it works when integrated into the platform.
+
+A protocol is not supported just because its port is open. It must implement
+protocol-aware behaviour and pass protocol and integration tests.
+
+## Phases
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Core engine, configuration, plugin interface, event schema | Done |
+| 2 | Networking framework, connection manager, HTTP honeypot | Done |
+| 3 | SSH, Telnet, FTP and DNS | Next |
+| 4 | Database honeypots | Planned |
+| 5 | Email, file-sharing and remote-management services | Planned |
+| 6 | IoT and messaging protocols | Planned |
+| 7 | Industrial control systems | Planned |
+| 8 | Cloud and infrastructure deception | Planned |
+| 9 | Malware collection and static analysis | Planned |
+| 10 | Behaviour analysis and threat intelligence | Planned |
+| 11 | Dashboard and investigation management | Planned |
+| 12 | Distributed deployment | Planned |
+| 13 | High-interaction environments | Planned |
+| 14 | Client honeypots | Planned |
+| 15 | Security audit, optimisation, documentation, stable release | Planned |
+
+## Implementation checklist
+
+### Phase 1: platform core
+
+- [x] Package layout, build configuration and locked dependencies
+- [x] Exception hierarchy and shared text utilities (escaping, truncation)
+- [x] Configuration models with strict validation and path resolution
+- [x] YAML loader with duplicate-key detection and size limit
+- [x] Event schema 1.0: envelope, 13 event types, validated payloads
+- [x] Event pipeline: bounded queue, de-duplication, enrichment, batching, retries
+- [x] Sinks: console, JSON Lines, SQLite
+- [x] SQLite storage with migrations and a read-only reader
+- [x] Session manager
+- [x] Plugin contract, metadata validation and settings validation
+- [x] Plugin discovery: built-in plugins and entry points
+- [x] Dependency ordering and failure isolation
+- [x] Engine lifecycle, health checks and status file
+- [x] Command-line interface
+- [x] Unit tests for each component
+
+### Phase 2: networking and HTTP
+
+- [x] TCP listener: limits, timeouts, byte limits, TLS
+- [x] UDP listener: flows, rate limiting, amplification guard
+- [x] Admission control: global and per-source limits, token bucket, bounded state
+- [x] `NetworkHoneypot` base class
+- [x] HTTP/1.1 server on h11: keep-alive, pipelining, `100-continue`, limits
+- [x] Application profiles: `nginx-default` (level 1), `wordpress` (level 2)
+- [x] Credential capture: forms, HTTP Basic authentication, XML-RPC
+- [x] Upload recording with hashing
+- [x] Web attack detection rules with evidence
+- [x] Reconnaissance, proxy probe and scanner detection
+- [x] Integration tests over real sockets, including TLS
+- [x] Security tests: ReDoS, output escaping, no outbound activity
+- [x] End-to-end test of the command-line program
+- [x] Container image, compose file and continuous integration
+
+### Phase 3: remote access and core infrastructure protocols
+
+- [ ] SSH (level 2 authentication capture, then a level 3 simulated shell)
+- [ ] Telnet with the same shell model as SSH
+- [ ] FTP with credential capture and upload recording
+- [ ] DNS over UDP and TCP, with the amplification guard enforced
+- [ ] Shared simulated filesystem and command model for level 3
+- [ ] More HTTP profiles: an admin panel, a router login page and an API gateway
+
+### Later phases
+
+- [ ] Phase 4: MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch decoys
+- [ ] Phase 5: SMTP, IMAP and POP3; SMB; RDP and VNC authentication capture
+- [ ] Phase 6: MQTT, CoAP, UPnP; device web interfaces
+- [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
+- [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
+- [ ] Phase 9: quarantined sample storage, static analysis, YARA scanning
+- [ ] Phase 10: behaviour analysis, cross-protocol correlation, MITRE ATT&CK
+      mapping, threat intelligence enrichment, risk scoring with evidence
+- [ ] Phase 11: management API with authentication, role-based access control and
+      audit logging; dashboard and investigation workflow
+- [ ] Phase 12: sensor-to-collector event forwarding, central management,
+      PostgreSQL and search backends
+- [ ] Phase 13: level 4 environments in disposable, network-isolated VMs
+- [ ] Phase 14: client honeypots for crawling suspicious URLs in isolation
+- [ ] Phase 15: external security review, performance work, stable 1.0 release
+
+## Cross-cutting work
+
+- [ ] Performance test suite: concurrent connections, event throughput, memory
+- [ ] Process isolation for plugins
+- [ ] Configuration reload without restart
+- [ ] Packaged releases
