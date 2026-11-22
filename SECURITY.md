@@ -1,0 +1,109 @@
+# Security policy
+
+A honeypot is software that invites attack. Its own security is therefore the first
+requirement, not a feature. This document describes the security model, the
+guarantees the code makes, what the operator is responsible for, and how to report a
+vulnerability.
+
+## Reporting a vulnerability
+
+Please do not open a public issue for a security problem. Report it privately via
+the repository's private vulnerability reporting ("Report a vulnerability" on the
+Security tab), with:
+
+- the affected version or commit,
+- a description of the problem and its impact,
+- steps or a proof of concept to reproduce it.
+
+You will receive an acknowledgement, and we will keep you informed while a fix is
+prepared. Please give us reasonable time to release the fix before disclosing it.
+
+## Supported versions
+
+Until a stable release exists, only the latest commit on the default branch receives
+security fixes.
+
+## Threat model
+
+**Assets:** the host and network the honeypot runs on, the data it has captured, and
+the integrity of that data.
+
+**Adversaries:** anyone who can reach a decoy service. They control every byte the
+services receive and may send malformed, oversized or deliberately slow input. They
+may try to fingerprint the honeypot, exhaust its resources, use it to attack third
+parties, inject content into logs and terminals viewed by analysts, or break out of
+the decoy into the host.
+
+**Out of scope for the current version:** adversaries with local access to the host,
+and a compromised operator account.
+
+## Guarantees made by the code
+
+These properties are enforced in code and covered by automated tests.
+
+- **Nothing is executed.** No input is passed to a shell, interpreter, template
+  engine, deserializer or `eval`. XML is parsed only after documents that declare a
+  DOCTYPE or entities are rejected.
+- **No outbound activity.** Request contents never cause name resolution or outbound
+  connections. URLs, hosts and JNDI expressions in requests are only recorded.
+  Plugins must declare outbound network needs in their metadata, and none of the
+  built-in plugins does.
+- **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size,
+  name and a bounded preview. Its content is never written to disk.
+- **Bounded resources.** Each listener enforces limits on:
+  - total connections,
+  - connections per source,
+  - connection rate per source,
+  - idle time,
+  - session length,
+  - bytes per session.
+
+  HTTP enforces header, body and request-count limits. The set of tracked sources is
+  bounded and fails closed when full. The event queue is bounded: when it is full,
+  events are dropped and counted, and the services keep working.
+- **No reflection amplification.** UDP replies are capped at a configurable multiple
+  of the request size.
+- **Linear-time detection.** Every detection pattern is tested against long
+  adversarial inputs to rule out catastrophic backtracking (ReDoS).
+- **Safe output.** Attacker-controlled text is escaped before it reaches a terminal
+  or a text log line: control characters, Unicode line separators and bidirectional
+  overrides. JSON output is ASCII-only, one record per line.
+- **Strict configuration.** Unknown keys, duplicate YAML keys and invalid values are
+  rejected before anything starts. Profile files cannot reference paths outside their
+  directory.
+- **Failure isolation.** An exception in a connection handler ends only that session.
+  A plugin that fails to start does not stop the others.
+- **Restricted plugin access.** A plugin receives a context object that can create
+  listeners and sessions. It has no direct access to the event pipeline, storage or
+  other plugins.
+- **Least privilege at rest.** Event files and databases are created with mode
+  `0640` and their directories with `0750`. The SQLite reader used by the command
+  line opens databases read-only.
+
+## Operator responsibilities
+
+The code cannot enforce everything. When deploying:
+
+1. **Run without privileges.** Use an unprivileged user and a port above 1024.
+   Publish the low port with the container runtime or a firewall redirect. The
+   provided container image runs as UID 10001 with every capability dropped.
+2. **Deny outbound traffic** from the honeypot, at the host or network firewall.
+   None of the built-in plugins needs it. See [deployment](docs/deployment.md).
+3. **Isolate the honeypot** from production networks, ideally on a dedicated host,
+   VM or VLAN with no route to internal systems.
+4. **Keep management private.** Do not expose the status file, event files or
+   database through the decoy interfaces or to the internet.
+5. **Protect captured data.** Captured credentials are real secrets that belong to
+   someone. Restrict access, define a retention period and comply with applicable
+   law.
+6. **Use real certificates carefully.** Never reuse a production private key for a
+   decoy TLS listener.
+
+## Known limitations
+
+- Interaction levels 3 (simulated system) and 4 (isolated real environment) are not
+  implemented yet. Plugins that execute untrusted code are only accepted at level 4.
+- There is no management API yet, so authentication, role-based access control and
+  audit logging of operator actions are not implemented. They are on the roadmap.
+- A determined adversary can fingerprint any emulated service. Profiles reduce
+  obvious differences but cannot remove all of them.
