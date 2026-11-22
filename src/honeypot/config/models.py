@@ -1,0 +1,202 @@
+"""Validated configuration models.
+
+Configuration is written in YAML and validated into these immutable models before
+any component starts. Relative paths are resolved against the directory of the
+configuration file (or the working directory when no file is used).
+"""
+
+import ipaddress
+from pathlib import Path
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
+
+IDENTIFIER_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,63}$"
+PLUGIN_ID_PATTERN = r"^[a-z][a-z0-9_-]{0,31}$"
+
+
+def _resolve_path(value: Path, info: ValidationInfo) -> Path:
+    value = value.expanduser()
+    if value.is_absolute():
+        return value
+    context = info.context if isinstance(info.context, dict) else {}
+    base_dir = context.get("base_dir")
+    base = Path(base_dir) if base_dir is not None else Path.cwd()
+    return base / value
+
+
+ResolvedPath = Annotated[Path, AfterValidator(_resolve_path)]
+
+
+class StrictModel(BaseModel):
+    """Base for configuration models: unknown keys are errors and values are immutable."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class SensorConfig(StrictModel):
+    id: str = Field(default="sensor-01", pattern=IDENTIFIER_PATTERN)
+
+
+class LoggingConfig(StrictModel):
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    format: Literal["text", "json"] = "text"
+
+
+class ConsoleSinkConfig(StrictModel):
+    type: Literal["console"] = "console"
+
+
+class JsonlSinkConfig(StrictModel):
+    type: Literal["jsonl"] = "jsonl"
+    path: ResolvedPath
+
+
+class SqliteSinkConfig(StrictModel):
+    type: Literal["sqlite"] = "sqlite"
+    path: ResolvedPath
+
+
+SinkConfig = Annotated[
+    ConsoleSinkConfig | JsonlSinkConfig | SqliteSinkConfig,
+    Field(discriminator="type"),
+]
+
+
+class RetryConfig(StrictModel):
+    attempts: int = Field(default=3, ge=1, le=10)
+    backoff_seconds: float = Field(default=0.5, gt=0, le=30)
+
+
+class TelemetryConfig(StrictModel):
+    queue_size: int = Field(default=10_000, ge=1, le=1_000_000)
+    batch_size: int = Field(default=200, ge=1, le=10_000)
+    dedup_cache_size: int = Field(default=10_000, ge=0, le=1_000_000)
+    shutdown_timeout_seconds: float = Field(default=10.0, gt=0, le=300)
+    retry: RetryConfig = Field(default_factory=RetryConfig)
+    sinks: tuple[SinkConfig, ...] = Field(
+        default_factory=lambda: (ConsoleSinkConfig(),),
+        min_length=1,
+    )
+
+    @model_validator(mode="after")
+    def _check_sinks(self) -> Self:
+        if sum(1 for sink in self.sinks if sink.type == "console") > 1:
+            raise ValueError("only one console sink may be configured")
+        paths = [sink.path for sink in self.sinks if not isinstance(sink, ConsoleSinkConfig)]
+        if len(paths) != len(set(paths)):
+            raise ValueError("each file-based sink must use a distinct path")
+        return self
+
+
+class TLSConfig(StrictModel):
+    certificate: ResolvedPath
+    private_key: ResolvedPath
+
+    @field_validator("certificate", "private_key")
+    @classmethod
+    def _must_exist(cls, value: Path) -> Path:
+        if not value.is_file():
+            raise ValueError(f"file not found: {value}")
+        return value
+
+
+class ListenConfig(StrictModel):
+    host: str = "127.0.0.1"
+    port: int = Field(ge=0, le=65535)
+    protocol: str | None = Field(default=None, pattern=PLUGIN_ID_PATTERN)
+    tls: TLSConfig | None = None
+
+    @field_validator("host")
+    @classmethod
+    def _check_host(cls, value: str) -> str:
+        if value == "localhost":
+            return value
+        try:
+            return str(ipaddress.ip_address(value))
+        except ValueError:
+            raise ValueError("host must be an IP address literal or 'localhost'") from None
+
+
+class LimitsConfig(StrictModel):
+    max_connections: int = Field(default=512, ge=1, le=100_000)
+    max_connections_per_source: int = Field(default=32, ge=1, le=100_000)
+    connection_rate_per_source: float = Field(default=10.0, gt=0, le=10_000)
+    connection_burst_per_source: int = Field(default=20, ge=1, le=100_000)
+    idle_timeout_seconds: float = Field(default=60.0, gt=0, le=3600)
+    session_timeout_seconds: float = Field(default=600.0, gt=0, le=86_400)
+    max_bytes_per_session: int = Field(default=4 * 1024 * 1024, ge=1024, le=1024**3)
+    max_response_ratio: float = Field(default=3.0, gt=0, le=100)
+
+    @model_validator(mode="after")
+    def _check_consistency(self) -> Self:
+        if self.max_connections_per_source > self.max_connections:
+            raise ValueError("max_connections_per_source must not exceed max_connections")
+        if self.idle_timeout_seconds > self.session_timeout_seconds:
+            raise ValueError("idle_timeout_seconds must not exceed session_timeout_seconds")
+        return self
+
+
+class HoneypotInstanceConfig(StrictModel):
+    plugin: str = Field(pattern=PLUGIN_ID_PATTERN)
+    name: str | None = Field(default=None, pattern=IDENTIFIER_PATTERN)
+    enabled: bool = True
+    listen: tuple[ListenConfig, ...] = ()
+    limits: LimitsConfig = Field(default_factory=LimitsConfig)
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def instance_name(self) -> str:
+        return self.name or self.plugin
+
+    @model_validator(mode="after")
+    def _check_listen(self) -> Self:
+        keys = [(entry.host, entry.port, entry.protocol) for entry in self.listen]
+        if len(keys) != len(set(keys)):
+            raise ValueError("duplicate listen entries")
+        return self
+
+
+class HealthConfig(StrictModel):
+    interval_seconds: float = Field(default=30.0, ge=1, le=3600)
+    status_file: ResolvedPath | None = None
+
+
+class AppConfig(StrictModel):
+    version: Literal[1] = 1
+    sensor: SensorConfig = Field(default_factory=SensorConfig)
+    logging: LoggingConfig = Field(default_factory=LoggingConfig)
+    telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
+    health: HealthConfig = Field(default_factory=HealthConfig)
+    honeypots: tuple[HoneypotInstanceConfig, ...] = ()
+
+    _base_dir: Path = PrivateAttr(default_factory=Path.cwd)
+
+    @model_validator(mode="after")
+    def _finalize(self, info: ValidationInfo) -> Self:
+        names = [instance.instance_name for instance in self.honeypots]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            raise ValueError(f"duplicate honeypot instance names: {', '.join(duplicates)}")
+        context = info.context if isinstance(info.context, dict) else {}
+        base_dir = context.get("base_dir")
+        if base_dir is not None:
+            self._base_dir = Path(base_dir)
+        return self
+
+    @property
+    def base_dir(self) -> Path:
+        """Directory used to resolve relative paths, including those in plugin settings."""
+        return self._base_dir
+
+    def enabled_honeypots(self) -> tuple[HoneypotInstanceConfig, ...]:
+        return tuple(instance for instance in self.honeypots if instance.enabled)
