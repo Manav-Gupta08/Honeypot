@@ -1,0 +1,55 @@
+# Single-sensor deployment.
+#
+#   docker compose -f deployment/compose.yaml up -d --build
+#
+# The honeypot answers on port 80 of the host. Read deployment.md in the docs
+# directory before exposing it: the host should block outbound traffic from the
+# container, which this file cannot do on its own.
+
+name: honeypot
+
+services:
+  honeypot:
+    build:
+      context: ..
+    image: honeypot:0.1.0
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+    networks:
+      - decoy
+    volumes:
+      - honeypot-data:/var/lib/honeypot
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 4096
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+networks:
+  # A fixed subnet lets the host firewall block new outbound connections from the
+  # honeypot by source address. See the deployment guide.
+  decoy:
+    ipam:
+      config:
+        - subnet: 172.30.53.0/24
+
+volumes:
+  honeypot-data:
