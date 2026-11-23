@@ -1,0 +1,84 @@
+name: wordpress
+description: WordPress site served by nginx and PHP-FPM with Ubuntu 20.04 package versions
+interaction_level: 2
+server: nginx/1.18.0 (Ubuntu)
+headers:
+  X-Powered-By: PHP/7.4.3
+variables:
+  site_title: Northwind Logistics
+  site_tagline: Freight forwarding and warehousing
+  site_url: ""
+  wp_version: "6.4.3"
+  author_name: admin
+error_page: error.html
+not_found:
+  status: 404
+  body_file: not-found.html
+  headers:
+    Link: '</wp-json/>; rel="https://api.w.org/"'
+routes:
+  - path: /
+    body_file: index.html
+    headers:
+      Link: '</wp-json/>; rel="https://api.w.org/"'
+  - path: /index.php
+    body_file: index.html
+    headers:
+      Link: '</wp-json/>; rel="https://api.w.org/"'
+  - path: /wp-login.php
+    methods: [GET]
+    body_file: login.html
+    headers:
+      Cache-Control: no-cache, must-revalidate, max-age=0
+      Set-Cookie: wordpress_test_cookie=WP%20Cookie%20check; path=/
+      X-Frame-Options: SAMEORIGIN
+  - path: /wp-login.php
+    methods: [POST]
+    body_file: login-failed.html
+    login:
+      kind: form
+      username_field: log
+      password_field: pwd
+    headers:
+      Cache-Control: no-cache, must-revalidate, max-age=0
+      Set-Cookie: wordpress_test_cookie=WP%20Cookie%20check; path=/
+      X-Frame-Options: SAMEORIGIN
+  - path: /wp-admin
+    status: 301
+    methods: [GET, POST]
+    headers:
+      Location: /wp-admin/
+  - path: /wp-admin/
+    match: prefix
+    status: 302
+    methods: [GET, POST]
+    headers:
+      Location: /wp-login.php?redirect_to=%2Fwp-admin%2F&reauth=1
+  - path: /xmlrpc.php
+    methods: [GET]
+    status: 405
+    content_type: text/plain;charset=UTF-8
+    body: XML-RPC server accepts POST requests only.
+  - path: /xmlrpc.php
+    methods: [POST]
+    content_type: text/xml; charset=UTF-8
+    body_file: xmlrpc-fault.xml
+    login:
+      kind: xmlrpc
+  - path: /wp-json/
+    content_type: application/json; charset=UTF-8
+    body_file: wp-json.json
+  - path: /wp-json/wp/v2/users
+    content_type: application/json; charset=UTF-8
+    body_file: users.json
+  - path: /robots.txt
+    content_type: text/plain; charset=utf-8
+    body_file: robots.txt
+  - path: /wp-content/
+    body: ""
+  - path: /wp-content/plugins/
+    body: ""
+  - path: /wp-includes/
+    status: 403
+    content_type: text/html
+    body_file: forbidden.html

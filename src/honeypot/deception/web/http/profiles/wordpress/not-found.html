@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name='robots' content='noindex, follow' />
+	<title>Page not found &#8211; {{ site_title }}</title>
+	<link rel='stylesheet' id='wp-block-library-css' href='/wp-includes/css/dist/block-library/style.min.css?ver={{ wp_version }}' media='all' />
+	<link rel='stylesheet' id='twentytwentyfour-style-css' href='/wp-content/themes/twentytwentyfour/style.css?ver=1.0' media='all' />
+	<link rel="https://api.w.org/" href="/wp-json/" />
+	<meta name="generator" content="WordPress {{ wp_version }}" />
+</head>
+<body class="error404 wp-embed-responsive">
+<div class="wp-site-blocks">
+	<header class="wp-block-template-part">
+		<div class="wp-block-group alignwide">
+			<p class="wp-block-site-title"><a href="/" rel="home">{{ site_title }}</a></p>
+		</div>
+	</header>
+	<main class="wp-block-group">
+		<h1 class="wp-block-heading">Page Not Found</h1>
+		<p>The page you are looking for does not exist, or it has been moved. Please try searching using the form below.</p>
+		<form role="search" method="get" action="/" class="wp-block-search">
+			<label class="screen-reader-text" for="wp-block-search__input-1">Search</label>
+			<input class="wp-block-search__input" id="wp-block-search__input-1" placeholder="Search..." value="" type="search" name="s" required />
+			<button aria-label="Search" class="wp-block-search__button" type="submit">Search</button>
+		</form>
+	</main>
+	<footer class="wp-block-template-part">
+		<div class="wp-block-group">
+			<p class="has-small-font-size">Proudly powered by <a href="https://wordpress.org" rel="nofollow">WordPress</a></p>
+		</div>
+	</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,1 @@
+[{"id":1,"name":"{{ author_name }}","url":"","description":"","link":"{{ site_url }}/author/{{ author_name }}/","slug":"{{ author_name }}","meta":[],"_links":{"self":[{"href":"{{ site_url }}/wp-json/wp/v2/users/1"}],"collection":[{"href":"{{ site_url }}/wp-json/wp/v2/users"}]}}]
