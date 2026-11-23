@@ -1,0 +1,134 @@
+"""Every regular expression that sees attacker input must run in linear time.
+
+The adversarial inputs repeat fragments of each pattern so that a pattern with nested
+or overlapping quantifiers would backtrack catastrophically. A linear pattern finishes
+each search in a few milliseconds; a backtracking one takes seconds or longer.
+"""
+
+import re
+import time
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+from honeypot.deception.web import detection, forms
+from honeypot.deception.web.detection import RequestView, detect
+from honeypot.deception.web.http import server
+
+LENGTH = 20_000
+BUDGET_SECONDS = 0.5
+
+_GENERIC = [
+    "a",
+    "0",
+    " ",
+    "\t",
+    "/",
+    "../",
+    "..%2f",
+    "%25",
+    "'",
+    '"',
+    "<",
+    "<a ",
+    "=",
+    "a=",
+    "(",
+    "${",
+    "${a:",
+    "{{",
+    "{%",
+    "--",
+    ";",
+    "|",
+    "\\",
+    "\\x",
+    "&#",
+    "@",
+    ":",
+    "//",
+    "on",
+    "<?",
+]
+
+
+def _collect(value: Any, found: dict[str, re.Pattern[Any]], name: str) -> None:
+    if isinstance(value, re.Pattern):
+        found.setdefault(name, value)
+        return
+    pattern = getattr(value, "pattern", None)
+    if isinstance(pattern, re.Pattern):
+        found.setdefault(f"{name}:{getattr(value, 'id', '')}", pattern)
+        return
+    if isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            _collect(item, found, f"{name}[{index}]")
+
+
+def _patterns() -> dict[str, re.Pattern[Any]]:
+    found: dict[str, re.Pattern[Any]] = {}
+    for module in (detection, forms, server):
+        for attribute, value in vars(module).items():
+            if attribute.startswith("__"):
+                continue
+            _collect(value, found, f"{module.__name__.rsplit('.', 1)[-1]}.{attribute}")
+    return found
+
+
+PATTERNS = _patterns()
+
+
+def _fragments(pattern: re.Pattern[Any]) -> Iterator[str]:
+    source = pattern.pattern if isinstance(pattern.pattern, str) else pattern.pattern.decode()
+    words = {word for word in re.findall(r"[A-Za-z0-9_]{2,}", source) if len(word) < 20}
+    yield from _GENERIC
+    for word in sorted(words):
+        yield word
+        yield word + " "
+        yield word + "("
+        yield word + "="
+
+
+def _inputs(pattern: re.Pattern[Any]) -> Iterator[str]:
+    for fragment in _fragments(pattern):
+        repeated = (fragment * (LENGTH // len(fragment) + 1))[:LENGTH]
+        yield repeated
+        yield repeated + "\x00!"
+
+
+def test_patterns_were_collected() -> None:
+    assert len(PATTERNS) > 60
+
+
+@pytest.mark.parametrize("name", sorted(PATTERNS))
+def test_pattern_runs_in_linear_time(name: str) -> None:
+    pattern = PATTERNS[name]
+    is_bytes = isinstance(pattern.pattern, bytes)
+    for text in _inputs(pattern):
+        subject: str | bytes = text.encode("utf-8", "surrogatepass") if is_bytes else text
+        started = time.perf_counter()
+        pattern.search(subject)
+        elapsed = time.perf_counter() - started
+        assert elapsed < BUDGET_SECONDS, f"{name} took {elapsed:.2f}s on {text[:30]!r}"
+
+
+def test_detection_of_a_maximal_request_is_fast() -> None:
+    filler = "%27%20or%20" * 3000
+    view = RequestView(
+        method="POST",
+        target="/"
+        + "../" * 1000
+        + "?"
+        + "&".join(f"p{i}=${{jndi:{filler[:200]}" for i in range(500)),
+        path="/" + "../" * 1000,
+        query="&".join(f"p{i}={filler[:400]}" for i in range(500)),
+        headers=tuple((f"X-H{i}", "${${lower:j}ndi:" * 100) for i in range(100)),
+        body=("a=" + "<script " * 16_000).encode(),
+        content_type="application/x-www-form-urlencoded",
+    )
+    started = time.perf_counter()
+    findings = detect(view)
+    elapsed = time.perf_counter() - started
+    assert elapsed < 5.0
+    assert len(findings) <= detection.MAX_FINDINGS
