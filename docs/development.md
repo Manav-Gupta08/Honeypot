@@ -1,0 +1,97 @@
+# Development
+
+## Prerequisites
+
+- Python 3.11, 3.12 or 3.13
+- [uv](https://docs.astral.sh/uv/)
+- Optional: Docker, to build the container image
+
+## Setup
+
+```console
+$ git clone <repository-url> honeypot
+$ cd honeypot
+$ uv sync
+```
+
+`uv sync` creates `.venv` with the package installed in editable mode, plus the
+development tools: pytest, pytest-asyncio, trustme, ruff, mypy and type stubs. If you
+need a specific interpreter, uv can install it: `uv sync --python 3.11`.
+
+## Everyday commands
+
+| Task | Command |
+|---|---|
+| Run all tests | `uv run pytest` |
+| Run one suite | `uv run pytest tests/unit` |
+| Lint | `uv run ruff check .` |
+| Format | `uv run ruff format .` |
+| Type check | `uv run mypy` |
+| Run the HTTP honeypot | `uv run honeypot run http` |
+| Run with a configuration | `uv run honeypot run --config configs/honeypot.example.yaml` |
+
+Continuous integration runs the same commands, on Python 3.11, 3.12 and 3.13, and
+builds and smoke-tests the container image.
+
+## Repository layout
+
+```
+src/honeypot/
+  common/          errors, text escaping, time helpers
+  config/          configuration models and loader
+  telemetry/       event schema, pipeline, enrichers, sinks
+  storage/         SQLite schema and access
+  sessions/        session manager
+  network/         TCP/UDP listeners, limits, TLS
+  plugins/         plugin contract, NetworkHoneypot, registry
+  core/            engine, health, logging setup
+  deception/web/   detection rules, form parsing
+    http/          HTTP honeypot plugin, server, profiles
+  cli.py           command-line interface
+tests/
+  unit/            pure logic, no sockets
+  integration/     real sockets, engine, CLI
+  security/        ReDoS, output escaping, no outbound activity
+  end_to_end/      the installed command run as a subprocess
+configs/           example and container configurations
+deployment/        compose file
+docs/              documentation
+```
+
+## Dependencies
+
+Runtime dependencies are deliberately few:
+
+| Package | Why |
+|---|---|
+| pydantic | Validation of configuration, plugin settings and events with clear error messages |
+| PyYAML | Configuration and profile files (safe loader only) |
+| h11 | Strict HTTP/1.1 parsing without I/O, so the honeypot controls every response byte |
+
+Everything else comes from the standard library: asyncio, ssl, sqlite3,
+xml.etree.ElementTree (after DOCTYPE and entity declarations are rejected), and
+importlib.metadata. A new runtime dependency needs a justification in the pull
+request.
+
+To add or upgrade a dependency, edit `pyproject.toml` and run `uv lock`. Commit
+`uv.lock` with the change.
+
+## Conventions
+
+- Full type annotations. `mypy --strict` runs on both `src` and `tests`.
+- Keep modules small with one responsibility, and keep dependencies between packages
+  pointing in one direction (see [architecture](architecture.md#modules)).
+- Configuration and data models are immutable pydantic models with
+  `extra="forbid"`.
+- Never block the event loop. Run blocking file or database work in a thread
+  (`asyncio.to_thread` or a dedicated executor).
+- Every value received from the network is untrusted. Bound it, validate it, and
+  escape it before display.
+- Log operational problems. Record attacker activity as events.
+
+## Releasing
+
+1. Update `__version__` in `src/honeypot/__init__.py` and the image tag in
+   `deployment/compose.yaml`.
+2. Move the "Unreleased" entries in `CHANGELOG.md` under the new version.
+3. Make sure CI passes, then tag the release commit.
