@@ -1,0 +1,96 @@
+# Example Honeypot configuration.
+#
+# Copy this file, adjust it, then check it before use:
+#
+#   honeypot config validate configs/honeypot.yaml
+#   honeypot run --config configs/honeypot.yaml
+#
+# Relative paths are resolved against the directory that contains this file.
+# Every key below is optional unless marked as required; the values shown are the
+# defaults unless the comment says otherwise. Unknown keys are rejected.
+
+version: 1
+
+sensor:
+  # Identifies this sensor in every event. Lowercase letters, digits, ".", "_", "-".
+  id: sensor-01
+
+logging:
+  # Diagnostic output of the platform itself (not attacker events).
+  level: INFO        # DEBUG, INFO, WARNING or ERROR
+  format: text       # text or json
+
+health:
+  # The engine checks every plugin at this interval.
+  interval_seconds: 30
+  # When set, the result is written here atomically so that `honeypot health`
+  # (and container health checks) can read it.
+  status_file: ../var/status.json
+
+telemetry:
+  # Events wait in a bounded in-memory queue; when it is full new events are
+  # dropped and counted instead of slowing down the honeypots.
+  queue_size: 10000
+  batch_size: 200
+  # Recently seen event ids are remembered so retried batches are not duplicated.
+  dedup_cache_size: 10000
+  # On shutdown, queued events are flushed for at most this long.
+  shutdown_timeout_seconds: 10
+  retry:
+    attempts: 3
+    backoff_seconds: 0.5
+  # Every event is delivered to every sink. Default: a single console sink.
+  sinks:
+    - type: console
+    - type: jsonl
+      path: ../var/events.jsonl
+    - type: sqlite
+      path: ../var/honeypot.db
+
+honeypots:
+  # A default nginx welcome page. The smallest possible web footprint.
+  - plugin: http                  # required: plugin id (see `honeypot plugins list`)
+    name: web-default             # instance name; defaults to the plugin id
+    enabled: true
+    listen:
+      # Defaults to 127.0.0.1 on the plugin's default port (8080 for http).
+      # Use 0.0.0.0 or :: to accept connections from other hosts.
+      - host: 127.0.0.1
+        port: 8080
+    limits:
+      max_connections: 512
+      max_connections_per_source: 32
+      connection_rate_per_source: 10     # new connections per second, per source
+      connection_burst_per_source: 20
+      idle_timeout_seconds: 60
+      session_timeout_seconds: 600
+      max_bytes_per_session: 4194304
+      max_response_ratio: 3.0            # UDP only: reply size limit relative to request
+    settings:
+      profile: nginx-default
+
+  # A WordPress site with a login form and XML-RPC endpoint that record credentials.
+  - plugin: http
+    name: blog
+    listen:
+      - host: 127.0.0.1
+        port: 8081
+      # HTTPS on the same instance. Certificate and key must exist.
+      # - host: 127.0.0.1
+      #   port: 8443
+      #   tls:
+      #     certificate: ../var/tls/cert.pem
+      #     private_key: ../var/tls/key.pem
+    settings:
+      profile: wordpress
+      # Overrides for variables the profile declares.
+      variables:
+        site_title: Northwind Logistics
+        site_tagline: Freight forwarding and warehousing
+      # Use a profile directory of your own instead of a built-in profile:
+      # profile_path: ../profiles/intranet
+      max_header_bytes: 16384
+      max_body_bytes: 131072
+      body_preview_bytes: 2048
+      max_requests_per_connection: 100
+      keep_alive: true

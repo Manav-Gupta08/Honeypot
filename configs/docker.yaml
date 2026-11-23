@@ -1,0 +1,35 @@
+# Configuration used by the container image.
+#
+# All state lives under /var/lib/honeypot, which is the only writable path in the
+# container. The process listens on unprivileged port 8080; publish it on port 80
+# of the host with the container runtime.
+
+version: 1
+
+sensor:
+  id: sensor-01
+
+logging:
+  level: INFO
+  format: json
+
+health:
+  interval_seconds: 15
+  status_file: /var/lib/honeypot/status.json
+
+telemetry:
+  sinks:
+    - type: console
+    - type: jsonl
+      path: /var/lib/honeypot/events.jsonl
+    - type: sqlite
+      path: /var/lib/honeypot/honeypot.db
+
+honeypots:
+  - plugin: http
+    name: web
+    listen:
+      - host: 0.0.0.0
+        port: 8080
+    settings:
+      profile: wordpress
