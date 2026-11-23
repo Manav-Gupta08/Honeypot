@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen mypy
+
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest
+
+  container:
+    name: Container image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build --tag honeypot:ci .
+      - name: Start the container with the production hardening options
+        run: >
+          docker run --detach --name honeypot --publish 127.0.0.1:8080:8080
+          --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true
+          honeypot:ci
+      - name: Wait until the engine reports healthy
+        run: |
+          for attempt in $(seq 1 30); do
+            if docker exec honeypot honeypot health --status-file /var/lib/honeypot/status.json; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs honeypot
+          exit 1
+      - name: Send a request and check that it was recorded
+        run: |
+          curl --silent --show-error --fail http://127.0.0.1:8080/ > /dev/null
+          for attempt in $(seq 1 10); do
+            if docker exec honeypot honeypot events list --config /etc/honeypot/honeypot.yaml \
+                --type request.received | grep "GET /"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - if: always()
+        run: docker rm --force honeypot
