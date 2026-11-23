@@ -1,0 +1,152 @@
+# Configuration reference
+
+Honeypot is configured with a YAML file passed to `honeypot run --config FILE`. An
+annotated example is in
+[`configs/honeypot.example.yaml`](../configs/honeypot.example.yaml).
+
+Always check a configuration before using it:
+
+```console
+$ honeypot config validate configs/honeypot.yaml
+```
+
+Validation checks the whole file:
+
+- every key and value,
+- that each plugin exists,
+- each instance's `settings`, including that the HTTP profile loads.
+
+## General rules
+
+- **Unknown keys are errors.** A misspelled key is reported instead of being ignored.
+- **Duplicate keys are errors**, at any level of nesting.
+- **Relative paths** are resolved against the directory that contains the
+  configuration file, and `~` is expanded.
+- **Limits:** the file must be a YAML mapping and at most 1 MiB.
+- **Immutability:** the configuration is read once at startup. Changes take effect
+  after a restart.
+
+Without `--config`, `honeypot run PLUGIN...` uses the defaults below, with three
+sinks:
+
+- `console`,
+- `jsonl` at `var/events.jsonl`,
+- `sqlite` at `var/honeypot.db`.
+
+These paths are relative to the current directory. `--listen HOST:PORT` sets the
+address when a single plugin is named.
+
+## Top level
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `version` | integer | `1` | Configuration format version. Only `1` is accepted. |
+| `sensor` | mapping | | See [sensor](#sensor). |
+| `logging` | mapping | | See [logging](#logging). |
+| `health` | mapping | | See [health](#health). |
+| `telemetry` | mapping | | See [telemetry](#telemetry). |
+| `honeypots` | list | `[]` | Honeypot instances. See [honeypots](#honeypots). |
+
+## sensor
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `id` | string | `sensor-01` | Identifies this sensor in every event. 1 to 64 characters: lowercase letters, digits, `.`, `_`, `-`; it must start with a letter or digit. |
+
+## logging
+
+These settings control the platform's own diagnostic messages, written to standard
+error. Attacker activity is recorded as events (see [telemetry](#telemetry)).
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `level` | string | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. `honeypot run --log-level` overrides it. |
+| `format` | string | `text` | `text` for people, `json` for log collectors. Control characters are escaped in both. |
+
+## health
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `interval_seconds` | number | `30` | How often plugins are checked (1 to 3600). |
+| `status_file` | path | none | If set, the engine status is written here atomically at startup, after every check and at shutdown. `honeypot health` reads it. |
+
+## telemetry
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `queue_size` | integer | `10000` | Maximum number of events waiting for delivery. When the queue is full, new events are dropped and counted. |
+| `batch_size` | integer | `200` | Maximum number of events delivered to a sink at once. |
+| `dedup_cache_size` | integer | `10000` | Number of recent event ids remembered to suppress duplicates. `0` disables this. |
+| `shutdown_timeout_seconds` | number | `10` | Maximum time to deliver queued events at shutdown. |
+| `retry.attempts` | integer | `3` | Delivery attempts per batch and sink (1 to 10). |
+| `retry.backoff_seconds` | number | `0.5` | Delay before the first retry. It doubles with each attempt. |
+| `sinks` | list | one `console` sink | Where events go. Every event goes to every sink. At least one sink is required. |
+
+### Sinks
+
+| Type | Keys | Description |
+|---|---|---|
+| `console` | none | One summary line per event on the `honeypot.events` logger. At most one console sink is allowed. |
+| `jsonl` | `path` (required) | One JSON object per line, ASCII only. The file is created with mode `0640`. |
+| `sqlite` | `path` (required) | SQLite database queried by `honeypot sessions` and `honeypot events`. The file is created with mode `0640`. |
+
+Two file sinks may not share a path.
+
+## honeypots
+
+Each entry is one honeypot instance. The same plugin can run several times with
+different names, addresses and settings.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `plugin` | string | required | Plugin id. `honeypot plugins list` shows the installed ones. |
+| `name` | string | the plugin id | Instance name, unique across the file. Same character rules as `sensor.id`. |
+| `enabled` | boolean | `true` | Disabled instances are validated but not started. |
+| `listen` | list | see below | Addresses to listen on. |
+| `limits` | mapping | see below | Resource limits for this instance. |
+| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. For the HTTP plugin, see [HTTP settings](protocols/http.md#settings). |
+
+### listen
+
+If `listen` is empty or missing, the instance listens on `127.0.0.1` on the plugin's
+default port for each protocol.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `host` | string | `127.0.0.1` | An IPv4 or IPv6 address, or `localhost`. Host names are not accepted. Use `0.0.0.0` or `::` for all interfaces. |
+| `port` | integer | required | 0 to 65535. `0` picks a free port, which is useful for tests. |
+| `protocol` | string | none | For plugins that serve several protocols: which protocol this entry is for. Without it, the entry applies to every protocol of the plugin. |
+| `tls.certificate` | path | | PEM certificate chain. Enables TLS on this TCP listener. |
+| `tls.private_key` | path | | PEM private key for the certificate. |
+
+Two entries of one instance must not have the same host, port and protocol. TLS is
+refused on UDP protocols.
+
+### limits
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `max_connections` | integer | `512` | Concurrent connections (TCP) or sessions (UDP) per listener. |
+| `max_connections_per_source` | integer | `32` | Concurrent connections from one source address. Must not exceed `max_connections`. |
+| `connection_rate_per_source` | number | `10` | Sustained new connections (TCP) or datagrams (UDP) per second from one address. |
+| `connection_burst_per_source` | integer | `20` | Short bursts allowed above the sustained rate. |
+| `idle_timeout_seconds` | number | `60` | A session with no activity for this long is closed. Must not exceed `session_timeout_seconds`. |
+| `session_timeout_seconds` | number | `600` | Maximum session length. |
+| `max_bytes_per_session` | integer | `4194304` | Maximum bytes received in one session (at least 1024). |
+| `max_response_ratio` | number | `3.0` | UDP only: a reply may be at most this many times the size of the request, so the honeypot cannot amplify reflection attacks. |
+
+A connection refused by a limit is closed straight away. It is counted in the
+listener's metrics, and refusals are logged at most every few seconds.
+
+## Validation errors
+
+Errors name the exact location of the problem:
+
+```console
+$ honeypot config validate bad.yaml
+error: bad.yaml is invalid:
+  honeypots.0.limits.idle_tmeout_seconds: Extra inputs are not permitted
+```
+
+The exit code is `2` for invalid configuration and `0` when the configuration is
+valid.
