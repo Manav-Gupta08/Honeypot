@@ -1,0 +1,197 @@
+# Deployment
+
+This guide covers running Honeypot on a network where it will receive hostile
+traffic. Read [SECURITY.md](../SECURITY.md) first: the code limits what an attacker
+can do inside the process, and the deployment has to limit what the process can do
+to everything else.
+
+## Checklist
+
+- [ ] The honeypot runs on a dedicated host, VM or container with no route to
+      production systems.
+- [ ] It runs as an unprivileged user with no capabilities.
+- [ ] The host firewall blocks new outbound connections from the honeypot.
+- [ ] Only the decoy ports are reachable from the untrusted network. SSH and other
+      management access is restricted to trusted addresses.
+- [ ] Event files, the database and the status file are not reachable through any
+      decoy service.
+- [ ] Captured data has an owner, access controls and a retention period.
+- [ ] `honeypot config validate` passes for the configuration in use.
+- [ ] Health checks are monitored.
+
+## Option 1: container (recommended)
+
+`deployment/compose.yaml` runs one sensor with these protections:
+
+| Protection | Setting |
+|---|---|
+| Unprivileged user | UID 10001 from the image |
+| No capabilities | `cap_drop: [ALL]` |
+| No privilege escalation | `no-new-privileges:true` |
+| Read-only root filesystem | `read_only: true`, with `/tmp` as a small tmpfs |
+| Single writable path | the `honeypot-data` volume at `/var/lib/honeypot` |
+| Resource limits | 1 CPU, 256 MiB memory, 128 processes, 4096 open files |
+| Bounded container logs | 5 files of 10 MiB |
+| Health check | `honeypot health` against the engine's status file |
+
+```console
+$ docker compose -f deployment/compose.yaml up -d --build
+$ docker compose -f deployment/compose.yaml ps
+$ docker compose -f deployment/compose.yaml exec honeypot \
+    honeypot sessions list --config /etc/honeypot/honeypot.yaml
+```
+
+To use your own configuration, mount it read-only over the default one:
+
+```yaml
+    volumes:
+      - honeypot-data:/var/lib/honeypot
+      - ./honeypot.yaml:/etc/honeypot/honeypot.yaml:ro
+```
+
+Keep every writable path under `/var/lib/honeypot`. Do not mount the Docker socket
+or any host directory other than configuration into the container.
+
+### Blocking outbound traffic from the container
+
+Compose cannot block egress while also publishing ports, so add a host firewall
+rule. The compose file puts the container on the fixed subnet `172.30.53.0/24`. This
+rule in Docker's `DOCKER-USER` chain drops every new connection that starts from that
+subnet. Replies to inbound connections are allowed, because they belong to
+established connections:
+
+```console
+# iptables -I DOCKER-USER 1 -s 172.30.53.0/24 \
+    -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP
+```
+
+Check it from inside the container. The command should time out or fail:
+
+```console
+$ docker compose -f deployment/compose.yaml exec honeypot \
+    python -c "import socket; socket.create_connection(('1.1.1.1', 443), timeout=5)"
+```
+
+Make the rule persistent with your distribution's firewall tooling. If you change
+the subnet in the compose file, change the rule as well.
+
+## Option 2: directly on a host
+
+Create a dedicated user and install into a directory it cannot modify:
+
+```console
+# useradd --system --home-dir /var/lib/honeypot --create-home --shell /usr/sbin/nologin honeypot
+# chmod 0750 /var/lib/honeypot
+# python3 -m venv /opt/honeypot
+# /opt/honeypot/bin/pip install /path/to/honeypot
+# install -D -m 0644 configs/honeypot.example.yaml /etc/honeypot/honeypot.yaml
+```
+
+Edit `/etc/honeypot/honeypot.yaml` so that every path points under
+`/var/lib/honeypot`. Then run it as a systemd service with sandboxing:
+
+```ini
+# /etc/systemd/system/honeypot.service
+[Unit]
+Description=Honeypot sensor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=honeypot
+Group=honeypot
+ExecStart=/opt/honeypot/bin/honeypot run --config /etc/honeypot/honeypot.yaml
+Restart=on-failure
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/honeypot
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=512M
+TasksMax=256
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```console
+# systemctl daemon-reload
+# systemctl enable --now honeypot
+# journalctl -u honeypot -f
+```
+
+### Blocking outbound traffic on a host
+
+With nftables, drop new outbound connections made by the `honeypot` user:
+
+```
+table inet honeypot_egress {
+  chain output {
+    type filter hook output priority filter; policy accept;
+    meta skuid "honeypot" ct state established,related accept
+    meta skuid "honeypot" oif "lo" accept
+    meta skuid "honeypot" drop
+  }
+}
+```
+
+## Exposing decoy services
+
+- Bind listeners to the address that should receive attack traffic. `0.0.0.0` means
+  every IPv4 interface. `::` usually means every IPv6 interface and, depending on
+  system settings, IPv4 as well.
+- Publish low ports with the container runtime or a firewall redirect. See
+  [installation](installation.md#ports-below-1024).
+- On cloud providers, attach the decoy to its own security group and allow inbound
+  traffic only on the decoy ports.
+- If you put a reverse proxy or load balancer in front of the honeypot, the recorded
+  source address becomes the proxy's address. Avoid this unless you accept that.
+
+## Monitoring
+
+- With a `health.status_file` configured, `honeypot health --status-file FILE`
+  exits with 0 only if the engine is running, every plugin is healthy or degraded,
+  and the file was updated within `--max-age` seconds (default 120). Use it in
+  container health checks and external monitoring.
+- The status file also contains per-plugin metrics: active sessions, accepted and
+  refused connections, handler errors, and pipeline counters (accepted, delivered,
+  dropped, failed). A growing `dropped` count means the sinks cannot keep up or the
+  queue is too small.
+- With `logging.format: json`, log lines can be shipped as they are.
+
+## Storage and retention
+
+- JSON Lines files only grow. The sink reopens the file for every batch, so
+  `logrotate` with `copytruncate` or `create` works without restarting.
+- The SQLite database also grows. To start a new one, stop the sensor and move the
+  file (with its `-wal` and `-shm` companions) away.
+- Back up and expire captured data according to your retention policy. It contains
+  credentials and personal data.
+
+## Upgrading
+
+Stop the sensor, install the new version, validate the configuration with the new
+version, and start it again. SQLite schema migrations run automatically when the
+database is opened for writing. A database created by a newer version is refused
+rather than modified.
