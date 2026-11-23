@@ -1,0 +1,150 @@
+# Event schema
+
+Every observation is recorded as an event. All events share one envelope. The `data`
+payload depends on the event type and is validated against a fixed model for that
+type. The schema is versioned: this document describes version `1.0`.
+
+## Envelope
+
+| Field | Type | Description |
+|---|---|---|
+| `schema_version` | string | Always `"1.0"` for this version. |
+| `event_id` | UUID | Unique id of the event. Used to de-duplicate retried deliveries. |
+| `type` | string | One of the [event types](#event-types). |
+| `timestamp` | string | UTC time with microseconds, in ISO 8601 format. |
+| `sensor_id` | string | `sensor.id` from the configuration. |
+| `honeypot` | string | Plugin id, for example `http`. |
+| `instance` | string | Instance name from the configuration. |
+| `session_id` | UUID or null | The session the event belongs to. |
+| `transport` | string or null | `tcp` or `udp`. |
+| `protocol` | string or null | Protocol name declared by the plugin, for example `http`. |
+| `source` | object or null | `{"ip": ..., "port": ...}` of the remote peer. IPv4-mapped IPv6 addresses are stored as IPv4. |
+| `destination` | object or null | `{"ip": ..., "port": ...}` of the local listener. |
+| `data` | object | Type-specific payload (see below). |
+| `tags` | list of strings | Labels added by plugins and enrichers. |
+
+Strings that an attacker controls are truncated rather than rejected. Their limits
+are:
+
+| Kind | Limit (characters) | Examples |
+|---|---|---|
+| Short | 256 | methods, reasons |
+| Normal | 4096 | targets, usernames |
+| Long | 16384 | commands, body previews |
+
+A truncated value ends with `...[truncated]`. Request headers are limited to the
+first 100.
+
+## Event types
+
+| Type | Emitted when | Payload fields |
+|---|---|---|
+| `session.started` | A session opens | `interaction_level` (1 to 4) |
+| `session.ended` | A session closes | `reason`, `duration_seconds`, `event_count` |
+| `connection.opened` | A TCP connection is accepted | `tls` (boolean) |
+| `connection.closed` | A TCP connection ends | `reason`, `duration_seconds`, `bytes_received`, `bytes_sent` |
+| `authentication.attempt` | Credentials are submitted | `method`, `username`, `password` (nullable), `target` (nullable) |
+| `authentication.success` | A simulated login is accepted | `method`, `username` |
+| `command.executed` | A command is submitted to a simulated system | `command`, `working_directory` (nullable) |
+| `request.received` | An application request is parsed | `method`, `target`, `path`, `query`, `http_version`, `host`, `user_agent`, `headers` (list of `[name, value]`), `body_size`, `body_sha256`, `body_preview`, `body_truncated` |
+| `file.uploaded` | A client sends a file | `filename`, `size`, `sha256`, `content_type`, `truncated` |
+| `file.downloaded` | A client retrieves a file | same as `file.uploaded` |
+| `protocol.violation` | Input violates the protocol | `reason`, `detail`, `raw_preview` |
+| `exploit.attempt` | A detection rule matches | `category`, `rule_id`, `description`, `confidence` (`low`, `medium`, `high`), `location`, `evidence`, `related_event_id` |
+| `service.enumerated` | Reconnaissance is recognised | `category`, `rule_id`, `description`, `resource`, `related_event_id` |
+
+`related_event_id` links a finding to the `request.received` event that caused it.
+
+### Session and connection end reasons
+
+| Reason | Meaning |
+|---|---|
+| `completed` | The handler finished or the client closed the connection |
+| `idle_timeout` | No activity for `idle_timeout_seconds` |
+| `session_timeout` | The session reached `session_timeout_seconds` |
+| `byte_limit` | The client sent more than `max_bytes_per_session` |
+| `connection_error` | The connection failed (reset, broken pipe, TLS error) |
+| `handler_error` | The plugin raised an unexpected exception (logged) |
+| `shutdown` | The sensor is stopping |
+
+### Ordering
+
+A TCP session always starts with `session.started` and `connection.opened`. It
+always ends with `connection.closed` and `session.ended`. Events of one session are
+delivered in the order they were emitted.
+
+## Tags
+
+| Tag | Added by | Meaning |
+|---|---|---|
+| `source:loopback` | Pipeline enricher | The source is a loopback address. |
+| `source:non-global` | Pipeline enricher | The source is a private, link-local or otherwise non-routable address. |
+| `user-agent:missing` | HTTP | The request had no `User-Agent` header. |
+| `tool:<name>` | HTTP | The `User-Agent` matches a known tool, for example `tool:sqlmap` or `tool:nikto`. |
+| `proxy-request` | HTTP | The request target was an absolute URL (a proxy request). |
+
+## Example
+
+```json
+{
+  "schema_version": "1.0",
+  "event_id": "9c6c1f5e-2d0b-4a55-9b1e-3f0f6f0ad3c2",
+  "type": "exploit.attempt",
+  "timestamp": "YYYY-MM-DDTHH:MM:SS.ffffffZ",
+  "sensor_id": "sensor-01",
+  "honeypot": "http",
+  "instance": "blog",
+  "session_id": "4e7d2a9b-81c3-4f6e-9a2d-5b8c0e1f3a47",
+  "transport": "tcp",
+  "protocol": "http",
+  "source": {"ip": "203.0.113.45", "port": 51234},
+  "destination": {"ip": "192.0.2.10", "port": 8080},
+  "data": {
+    "category": "sql_injection",
+    "rule_id": "sqli-quoted-tautology",
+    "description": "Quote-terminated boolean tautology such as ' OR '1'='1",
+    "confidence": "high",
+    "location": "query:id",
+    "evidence": "1' OR '1'='1",
+    "related_event_id": "1b9f0c4e-6a2d-4c3b-8e7f-0d5a9c2b4e61"
+  },
+  "tags": []
+}
+```
+
+## JSON Lines output
+
+The `jsonl` sink writes one event per line in exactly this format, encoded as ASCII:
+non-ASCII characters are escaped as `\uXXXX`. Each line is a complete JSON document,
+so the file can be read with `jq`, shipped by a log forwarder, or loaded into any
+analytics platform.
+
+## SQLite storage
+
+The `sqlite` sink keeps two tables.
+
+**`events`** holds one row per event:
+
+- every envelope field has its own column; `source` and `destination` are split into
+  `source_ip`, `source_port`, `destination_ip` and `destination_port`,
+- `data` and `tags` are stored as JSON text.
+
+Indexes cover session, type, source address and time.
+
+**`sessions`** holds one row per session, maintained from `session.started` and
+`session.ended` events:
+
+- identity and network context,
+- `interaction_level`,
+- `started_at`, `ended_at`,
+- `end_reason`, `duration_seconds`.
+
+The schema version is kept in `PRAGMA user_version`. Migrations are applied in order
+when the database is opened for writing. A database from a newer version is refused
+instead of being modified.
+
+## Compatibility
+
+Within a major schema version, new optional payload fields and new event types may be
+added. Consumers should ignore fields they do not know. Removing or renaming a field,
+or changing its meaning, requires a new major version.
