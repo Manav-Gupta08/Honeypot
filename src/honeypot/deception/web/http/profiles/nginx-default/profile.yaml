@@ -1,0 +1,12 @@
+name: nginx-default
+description: Default nginx welcome page as installed by the Ubuntu nginx package
+interaction_level: 1
+server: nginx/1.18.0 (Ubuntu)
+error_page: error.html
+routes:
+  - path: /
+    body_file: index.html
+  - path: /index.html
+    body_file: index.html
+  - path: /index.nginx-debian.html
+    body_file: index.html
