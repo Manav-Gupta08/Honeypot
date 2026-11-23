@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!configs/docker.yaml
+**/__pycache__
+**/*.py[cod]
