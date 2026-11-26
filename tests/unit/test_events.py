@@ -14,6 +14,7 @@ from honeypot.telemetry.events import (
     Event,
     EventType,
 )
+from honeypot.telemetry.sinks.console import summarize
 from tests.helpers import make_event
 
 
@@ -130,3 +131,65 @@ def test_source_network_classification_is_idempotent() -> None:
     event = make_event(source=Endpoint(ip="127.0.0.1", port=1))
     once = classify_source_network(event)
     assert classify_source_network(once).tags == ("source:loopback",)
+
+
+def test_schema_version_1_0_records_are_still_accepted() -> None:
+    assert SCHEMA_VERSION == "1.1"
+    assert make_event(schema_version="1.0").schema_version == "1.0"
+    with pytest.raises(ValidationError):
+        make_event(schema_version="2.0")
+
+
+def test_fields_added_in_1_1_default_to_none() -> None:
+    attempt = make_event(
+        EventType.AUTHENTICATION_ATTEMPT, data={"method": "password", "username": "root"}
+    )
+    assert attempt.data["key_fingerprint"] is None
+    command = make_event(
+        EventType.COMMAND_EXECUTED, data={"command": "id", "working_directory": "/root"}
+    )
+    assert command.data["prompt"] is None
+
+
+def test_client_and_query_events() -> None:
+    client = make_event(EventType.CLIENT_IDENTIFIED, data={"software": "libssh_0.9.6"})
+    assert client.data == {"software": "libssh_0.9.6", "detail": None}
+    query = {
+        "name": "example.com.",
+        "query_type": "ANY",
+        "query_class": "IN",
+        "opcode": "QUERY",
+        "recursion_desired": True,
+        "response_code": "NOERROR",
+        "transaction_id": 65535,
+    }
+    assert make_event(EventType.QUERY_RECEIVED, data=query).data == query
+    with pytest.raises(ValidationError, match="transaction_id"):
+        make_event(EventType.QUERY_RECEIVED, data={**query, "transaction_id": 65536})
+
+
+def test_console_summaries_of_new_event_types() -> None:
+    query = make_event(
+        EventType.QUERY_RECEIVED,
+        data={
+            "name": "version.bind.",
+            "query_type": "TXT",
+            "query_class": "CH",
+            "opcode": "QUERY",
+            "recursion_desired": False,
+            "response_code": "NOERROR",
+            "transaction_id": 1,
+        },
+    )
+    assert summarize(query) == "version.bind. CH TXT rcode=NOERROR"
+    client = make_event(EventType.CLIENT_IDENTIFIED, data={"software": "PuTTY_Release_0.78"})
+    assert summarize(client) == "PuTTY_Release_0.78"
+    key = make_event(
+        EventType.AUTHENTICATION_ATTEMPT,
+        data={"method": "publickey", "username": "git", "key_fingerprint": "SHA256:abc"},
+    )
+    assert summarize(key) == "method=publickey username='git' key=SHA256:abc"
+    answer = make_event(
+        EventType.COMMAND_EXECUTED, data={"command": "hunter2", "prompt": "New password:"}
+    )
+    assert summarize(answer) == "hunter2 (answer to 'New password:')"
