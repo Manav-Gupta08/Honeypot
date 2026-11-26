@@ -1,0 +1,381 @@
+# A small Ubuntu 20.04 web server.
+name: ubuntu-server
+description: Ubuntu 20.04 LTS web server with nginx and OpenSSH
+hostname: web01
+issue: Ubuntu 20.04.6 LTS
+os_release:
+  NAME: Ubuntu
+  VERSION: 20.04.6 LTS (Focal Fossa)
+  ID: ubuntu
+  ID_LIKE: debian
+  PRETTY_NAME: Ubuntu 20.04.6 LTS
+  VERSION_ID: "20.04"
+  HOME_URL: https://www.ubuntu.com/
+  SUPPORT_URL: https://help.ubuntu.com/
+  BUG_REPORT_URL: https://bugs.launchpad.net/ubuntu/
+  PRIVACY_POLICY_URL: https://www.ubuntu.com/legal/terms-and-policies/privacy-policy
+  VERSION_CODENAME: focal
+  UBUNTU_CODENAME: focal
+kernel:
+  release: 5.4.0-169-generic
+  version: "#187-Ubuntu SMP"
+  build_age_days: 420
+  machine: x86_64
+cpu:
+  model_name: Intel(R) Xeon(R) CPU E5-2676 v3 @ 2.40GHz
+  family: 6
+  model: 63
+  stepping: 2
+  mhz: 2400.054
+  cache_kb: 30720
+  cores: 2
+  flags: >-
+    fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx
+    fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid pni
+    pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes
+    xsave avx f16c rdrand hypervisor lahf_lm abm cpuid_fault invpcid_single pti fsgsbase
+    bmi1 avx2 smep bmi2 erms invpcid xsaveopt
+memory_kb: 4030012
+swap_kb: 0
+storage:
+  device: /dev/xvda1
+  size_kb: 40454652
+  used_kb: 9486312
+uptime_days: 37.4
+install_age_days: 610
+network:
+  interface: eth0
+  address: 10.0.2.15
+  prefix: 24
+  gateway: 10.0.2.2
+  mac: 52:54:00:3a:7c:19
+  mtu: 1500
+  nameservers: [127.0.0.53]
+
+accounts:
+  - {name: root, uid: 0, gid: 0, gecos: root, home: /root, shell: /bin/bash, login: true}
+  - {name: daemon, uid: 1, gid: 1, gecos: daemon, home: /usr/sbin}
+  - {name: bin, uid: 2, gid: 2, gecos: bin, home: /bin}
+  - {name: sys, uid: 3, gid: 3, gecos: sys, home: /dev}
+  - {name: sync, uid: 4, gid: 65534, gecos: sync, home: /bin, shell: /bin/sync}
+  - {name: games, uid: 5, gid: 60, gecos: games, home: /usr/games}
+  - {name: man, uid: 6, gid: 12, gecos: man, home: /var/cache/man}
+  - {name: lp, uid: 7, gid: 7, gecos: lp, home: /var/spool/lpd}
+  - {name: mail, uid: 8, gid: 8, gecos: mail, home: /var/mail}
+  - {name: news, uid: 9, gid: 9, gecos: news, home: /var/spool/news}
+  - {name: uucp, uid: 10, gid: 10, gecos: uucp, home: /var/spool/uucp}
+  - {name: proxy, uid: 13, gid: 13, gecos: proxy, home: /bin}
+  - {name: www-data, uid: 33, gid: 33, gecos: www-data, home: /var/www}
+  - {name: backup, uid: 34, gid: 34, gecos: backup, home: /var/backups}
+  - {name: list, uid: 38, gid: 38, gecos: Mailing List Manager, home: /var/list}
+  - {name: irc, uid: 39, gid: 39, gecos: ircd, home: /var/run/ircd}
+  - {name: gnats, uid: 41, gid: 41, gecos: "Gnats Bug-Reporting System (admin)", home: /var/lib/gnats}
+  - {name: nobody, uid: 65534, gid: 65534, gecos: nobody, home: /nonexistent}
+  - {name: systemd-network, uid: 100, gid: 102, gecos: "systemd Network Management,,,", home: /run/systemd}
+  - {name: systemd-resolve, uid: 101, gid: 103, gecos: "systemd Resolver,,,", home: /run/systemd}
+  - {name: systemd-timesync, uid: 102, gid: 104, gecos: "systemd Time Synchronization,,,", home: /run/systemd}
+  - {name: messagebus, uid: 103, gid: 106, home: /nonexistent}
+  - {name: syslog, uid: 104, gid: 110, home: /home/syslog}
+  - {name: _apt, uid: 105, gid: 65534, home: /nonexistent}
+  - {name: tss, uid: 106, gid: 111, gecos: "TPM software stack,,,", home: /var/lib/tpm, shell: /bin/false}
+  - {name: uuidd, uid: 107, gid: 112, home: /run/uuidd}
+  - {name: tcpdump, uid: 108, gid: 113, home: /nonexistent}
+  - {name: sshd, uid: 109, gid: 65534, home: /run/sshd}
+  - {name: landscape, uid: 110, gid: 115, home: /var/lib/landscape}
+  - {name: pollinate, uid: 111, gid: 1, home: /var/cache/pollinate, shell: /bin/false}
+  - {name: ubuntu, uid: 1000, gid: 1000, gecos: "Ubuntu", home: /home/ubuntu, shell: /bin/bash, login: true}
+
+groups:
+  - {name: root, gid: 0}
+  - {name: daemon, gid: 1}
+  - {name: bin, gid: 2}
+  - {name: sys, gid: 3}
+  - {name: adm, gid: 4, members: [syslog, ubuntu]}
+  - {name: tty, gid: 5, members: [syslog]}
+  - {name: disk, gid: 6}
+  - {name: lp, gid: 7}
+  - {name: mail, gid: 8}
+  - {name: news, gid: 9}
+  - {name: uucp, gid: 10}
+  - {name: man, gid: 12}
+  - {name: proxy, gid: 13}
+  - {name: kmem, gid: 15}
+  - {name: dialout, gid: 20, members: [ubuntu]}
+  - {name: cdrom, gid: 24, members: [ubuntu]}
+  - {name: floppy, gid: 25, members: [ubuntu]}
+  - {name: sudo, gid: 27, members: [ubuntu]}
+  - {name: audio, gid: 29, members: [ubuntu]}
+  - {name: dip, gid: 30, members: [ubuntu]}
+  - {name: www-data, gid: 33}
+  - {name: backup, gid: 34}
+  - {name: operator, gid: 37}
+  - {name: list, gid: 38}
+  - {name: irc, gid: 39}
+  - {name: src, gid: 40}
+  - {name: gnats, gid: 41}
+  - {name: shadow, gid: 42}
+  - {name: utmp, gid: 43}
+  - {name: video, gid: 44, members: [ubuntu]}
+  - {name: sasl, gid: 45}
+  - {name: plugdev, gid: 46, members: [ubuntu]}
+  - {name: staff, gid: 50}
+  - {name: games, gid: 60}
+  - {name: users, gid: 100}
+  - {name: nogroup, gid: 65534}
+  - {name: systemd-journal, gid: 101}
+  - {name: systemd-network, gid: 102}
+  - {name: systemd-resolve, gid: 103}
+  - {name: systemd-timesync, gid: 104}
+  - {name: crontab, gid: 105}
+  - {name: messagebus, gid: 106}
+  - {name: input, gid: 107}
+  - {name: kvm, gid: 108}
+  - {name: render, gid: 109}
+  - {name: syslog, gid: 110}
+  - {name: tss, gid: 111}
+  - {name: uuidd, gid: 112}
+  - {name: tcpdump, gid: 113}
+  - {name: ssh, gid: 114}
+  - {name: landscape, gid: 115}
+  - {name: lxd, gid: 116, members: [ubuntu]}
+  - {name: ubuntu, gid: 1000}
+
+processes:
+  - {user: root, command: '/sbin/init', memory_kb: 10148}
+  - {user: root, command: "[kthreadd]", memory_kb: 0}
+  - {user: root, command: "[rcu_gp]", memory_kb: 0}
+  - {user: root, command: "[rcu_par_gp]", memory_kb: 0}
+  - {user: root, command: "[kworker/0:0H-kblockd]", memory_kb: 0}
+  - {user: root, command: "[mm_percpu_wq]", memory_kb: 0}
+  - {user: root, command: "[ksoftirqd/0]", memory_kb: 0}
+  - {user: root, command: "[rcu_sched]", memory_kb: 0}
+  - {user: root, command: "[migration/0]", memory_kb: 0}
+  - {user: root, command: "[cpuhp/0]", memory_kb: 0}
+  - {user: root, command: "[cpuhp/1]", memory_kb: 0}
+  - {user: root, command: "[migration/1]", memory_kb: 0}
+  - {user: root, command: "[ksoftirqd/1]", memory_kb: 0}
+  - {user: root, command: "[kdevtmpfs]", memory_kb: 0}
+  - {user: root, command: "[khungtaskd]", memory_kb: 0}
+  - {user: root, command: "[kswapd0]", memory_kb: 0}
+  - {user: root, command: "[jbd2/xvda1-8]", memory_kb: 0}
+  - {user: root, command: '/lib/systemd/systemd-journald', memory_kb: 30212}
+  - {user: root, command: '/lib/systemd/systemd-udevd', memory_kb: 5640}
+  - {user: systemd-network, command: '/lib/systemd/systemd-networkd', memory_kb: 7360}
+  - {user: systemd-resolve, command: '/lib/systemd/systemd-resolved', memory_kb: 12524}
+  - {user: systemd-timesync, command: '/lib/systemd/systemd-timesyncd', memory_kb: 7316}
+  - {user: root, command: '/usr/lib/accountsservice/accounts-daemon', memory_kb: 7524}
+  - {user: root, command: '/usr/sbin/cron -f', memory_kb: 2752}
+  - {user: messagebus, command: '/usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only', memory_kb: 4592}
+  - {user: root, command: '/usr/bin/python3 /usr/bin/networkd-dispatcher --run-startup-triggers', memory_kb: 18764}
+  - {user: syslog, command: '/usr/sbin/rsyslogd -n -iNONE', memory_kb: 4452}
+  - {user: root, command: '/lib/systemd/systemd-logind', memory_kb: 6212}
+  - {user: root, command: '/usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal', memory_kb: 20548}
+  - {user: root, command: '/sbin/agetty -o -p -- \u --keep-baud 115200,38400,9600 ttyS0 vt220', tty: ttyS0, memory_kb: 1904}
+  - {user: root, command: '/sbin/agetty -o -p -- \u --noclear tty1 linux', tty: tty1, memory_kb: 1592}
+  - {user: root, command: "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups", memory_kb: 7396}
+  - {user: root, command: "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;", memory_kb: 1568}
+  - {user: www-data, command: "nginx: worker process", memory_kb: 5872}
+  - {user: www-data, command: "nginx: worker process", memory_kb: 5872}
+  - {user: root, command: '/usr/lib/policykit-1/polkitd --no-debug', memory_kb: 7616}
+
+directories:
+  - /etc/apt/sources.list.d
+  - /etc/cron.daily
+  - /etc/cron.hourly
+  - /etc/systemd/system
+  - /etc/sudoers.d
+  - /usr/games
+  - /usr/lib/x86_64-linux-gnu
+  - /var/lib/dpkg
+  - /var/log/apt
+  - /var/log/nginx
+  - /var/spool/cron
+  - /var/www
+
+commands:
+  /usr/bin:
+    - apt
+    - apt-get
+    - awk
+    - base64
+    - basename
+    - bash
+    - busybox
+    - bzip2
+    - cat
+    - chattr
+    - chgrp
+    - chmod
+    - chown
+    - clear
+    - cmp
+    - cp
+    - crontab
+    - curl
+    - cut
+    - dash
+    - date
+    - dd
+    - df
+    - diff
+    - dig
+    - dirname
+    - dmesg
+    - dpkg
+    - du
+    - echo
+    - egrep
+    - env
+    - "false"
+    - fgrep
+    - find
+    - free
+    - getent
+    - git
+    - grep
+    - groups
+    - gunzip
+    - gzip
+    - head
+    - host
+    - hostname
+    - hostnamectl
+    - htop
+    - id
+    - ip
+    - journalctl
+    - kill
+    - killall
+    - last
+    - less
+    - ln
+    - ls
+    - lsattr
+    - lsb_release
+    - lsblk
+    - lscpu
+    - md5sum
+    - mkdir
+    - mktemp
+    - more
+    - mount
+    - mv
+    - nano
+    - nc
+    - nl
+    - nohup
+    - nproc
+    - nslookup
+    - openssl
+    - passwd
+    - perl
+    - pgrep
+    - ping
+    - pkill
+    - printenv
+    - printf
+    - ps
+    - pwd
+    - python3
+    - python3.8
+    - readlink
+    - realpath
+    - reset
+    - rm
+    - rmdir
+    - rsync
+    - scp
+    - screen
+    - sed
+    - seq
+    - sha1sum
+    - sha256sum
+    - sha512sum
+    - sleep
+    - sort
+    - ss
+    - ssh
+    - stat
+    - su
+    - sudo
+    - sync
+    - systemctl
+    - tail
+    - tar
+    - tee
+    - telnet
+    - test
+    - timeout
+    - tmux
+    - top
+    - touch
+    - tr
+    - "true"
+    - tty
+    - uname
+    - uniq
+    - uptime
+    - users
+    - vi
+    - vim
+    - w
+    - watch
+    - wc
+    - wget
+    - which
+    - who
+    - whoami
+    - xargs
+    - xxd
+    - "yes"
+    - zcat
+  /usr/sbin:
+    - adduser
+    - agetty
+    - chpasswd
+    - chroot
+    - cron
+    - deluser
+    - gpasswd
+    - groupadd
+    - halt
+    - ip6tables
+    - iptables
+    - nginx
+    - poweroff
+    - reboot
+    - rsyslogd
+    - service
+    - shutdown
+    - sshd
+    - sysctl
+    - ufw
+    - useradd
+    - userdel
+    - usermod
+    - visudo
+
+links:
+  /bin: usr/bin
+  /sbin: usr/sbin
+  /lib: usr/lib
+  /usr/bin/sh: dash
+
+motd: |+
+  Welcome to {{ os }} (GNU/Linux {{ kernel }} {{ machine }})
+
+   * Documentation:  https://help.ubuntu.com
+   * Management:     https://landscape.canonical.com
+   * Support:        https://ubuntu.com/advantage
+
+    System information as of {{ now }}
+
+    System load:  {{ load }}               Processes:             {{ processes }}
+    Usage of /:   {{ disk_usage }} of {{ disk_total }}   Users logged in:       {{ users }}
+    Memory usage: {{ memory_usage }}                IPv4 address for {{ interface }}: {{ address }}
+    Swap usage:   {{ swap_usage }}
+
+  0 updates can be applied immediately.
+
+
+  Last login: {{ last_login }} from {{ last_login_from }}
