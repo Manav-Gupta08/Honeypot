@@ -29,7 +29,9 @@ from pydantic import (
 from honeypot.common.text import truncate
 from honeypot.common.timeutil import utc_now
 
-SCHEMA_VERSION: Final = "1.0"
+SCHEMA_VERSION: Final = "1.1"
+SchemaVersion = Literal["1.0", "1.1"]
+"""Versions this release reads. Version 1.1 only adds optional fields and event types."""
 MAX_HEADERS = 100
 
 
@@ -63,6 +65,8 @@ class EventType(StrEnum):
     PROTOCOL_VIOLATION = "protocol.violation"
     EXPLOIT_ATTEMPT = "exploit.attempt"
     SERVICE_ENUMERATED = "service.enumerated"
+    CLIENT_IDENTIFIED = "client.identified"
+    QUERY_RECEIVED = "query.received"
 
 
 class Transport(StrEnum):
@@ -117,6 +121,7 @@ class AuthenticationAttemptData(_Payload):
     username: Text
     password: Text | None = None
     target: Text | None = None
+    key_fingerprint: ShortText | None = None
 
 
 class AuthenticationSuccessData(_Payload):
@@ -127,6 +132,7 @@ class AuthenticationSuccessData(_Payload):
 class CommandExecutedData(_Payload):
     command: LongText
     working_directory: Text | None = None
+    prompt: ShortText | None = None
 
 
 def _cap_headers(headers: list[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -182,6 +188,21 @@ class ServiceEnumeratedData(_Payload):
     related_event_id: uuid.UUID | None = None
 
 
+class ClientIdentifiedData(_Payload):
+    software: Text
+    detail: Text | None = None
+
+
+class QueryReceivedData(_Payload):
+    name: Text
+    query_type: ShortText
+    query_class: ShortText
+    opcode: ShortText
+    recursion_desired: bool
+    response_code: ShortText
+    transaction_id: int = Field(ge=0, le=65535)
+
+
 PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.CONNECTION_OPENED: ConnectionOpenedData,
     EventType.CONNECTION_CLOSED: ConnectionClosedData,
@@ -196,6 +217,8 @@ PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.PROTOCOL_VIOLATION: ProtocolViolationData,
     EventType.EXPLOIT_ATTEMPT: ExploitAttemptData,
     EventType.SERVICE_ENUMERATED: ServiceEnumeratedData,
+    EventType.CLIENT_IDENTIFIED: ClientIdentifiedData,
+    EventType.QUERY_RECEIVED: QueryReceivedData,
 }
 
 
@@ -204,7 +227,7 @@ class Event(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    schema_version: SchemaVersion = SCHEMA_VERSION
     event_id: uuid.UUID = Field(default_factory=uuid.uuid4)
     type: EventType
     timestamp: AwareDatetime = Field(default_factory=utc_now)
