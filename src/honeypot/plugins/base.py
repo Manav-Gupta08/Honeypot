@@ -86,9 +86,10 @@ class PluginMetadata:
     security: SecurityRequirements = field(default_factory=SecurityRequirements)
     api_version: int = PLUGIN_API_VERSION
 
-    def protocol(self, name: str) -> ProtocolSpec:
+    def protocol(self, name: str, transport: Transport | None = None) -> ProtocolSpec:
+        """The protocol called ``name``; give ``transport`` if it is served over both."""
         for spec in self.protocols:
-            if spec.name == name:
+            if spec.name == name and transport in (None, spec.transport):
                 return spec
         raise KeyError(name)
 
