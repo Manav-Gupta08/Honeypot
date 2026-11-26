@@ -70,10 +70,18 @@ class TCPConnection:
         return data
 
     async def write(self, data: bytes) -> None:
-        if not data:
+        self.write_nowait(data)
+        await self.drain()
+
+    def write_nowait(self, data: bytes) -> None:
+        """Queue ``data`` without waiting. Call :meth:`drain` to apply backpressure."""
+        if not data or self._writer.is_closing():
             return
         self._writer.write(data)
         self.bytes_sent += len(data)
+
+    async def drain(self) -> None:
+        """Wait until queued data is sent, failing if the peer stops reading."""
         try:
             async with asyncio.timeout(self._idle_timeout):
                 await self._writer.drain()
