@@ -22,6 +22,8 @@ def summarize(event: Event) -> str:
             text = f"method={data['method']} username={data['username']!r}"
             if data.get("password") is not None:
                 text += f" password={data['password']!r}"
+            if data.get("key_fingerprint") is not None:
+                text += f" key={data['key_fingerprint']}"
         case EventType.AUTHENTICATION_SUCCESS:
             text = f"method={data['method']} username={data['username']!r}"
         case EventType.EXPLOIT_ATTEMPT:
@@ -39,6 +41,15 @@ def summarize(event: Event) -> str:
             text = f"{data.get('filename')!r} size={data['size']} sha256={data['sha256']}"
         case EventType.COMMAND_EXECUTED:
             text = str(data["command"])
+            if data.get("prompt") is not None:
+                text += f" (answer to {data['prompt']!r})"
+        case EventType.CLIENT_IDENTIFIED:
+            text = str(data["software"])
+        case EventType.QUERY_RECEIVED:
+            text = (
+                f"{data['name']} {data['query_class']} {data['query_type']} "
+                f"rcode={data['response_code']}"
+            )
         case _:
             text = ""
     return escape_control(truncate(text, _SUMMARY_LIMIT))
