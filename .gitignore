@@ -20,7 +20,7 @@ venv/
 htmlcov/
 
 # Runtime data written by the default configuration
-var/
+/var/
 
 # Local configuration copied from the example
 configs/honeypot.yaml
