@@ -1,0 +1,53 @@
+<!DOCTYPE HTML>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta name="referrer" content="no-referrer" />
+<meta name="robots" content="noindex,nofollow" />
+<meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+<style id="cfs-style">html{display: none;}</style>
+<link rel="icon" href="favicon.ico" type="image/x-icon" />
+<link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
+<link rel="stylesheet" type="text/css" href="./themes/pmahomme/jquery/jquery-ui.css" />
+<link rel="stylesheet" type="text/css" href="js/vendor/codemirror/lib/codemirror.css?v={{ pma_version }}" />
+<link rel="stylesheet" type="text/css" href="./themes/pmahomme/css/theme.css?v={{ pma_version }}" />
+<title>phpMyAdmin</title>
+<script data-cfasync="false" type="text/javascript" src="js/vendor/jquery/jquery.min.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/vendor/jquery/jquery-migrate.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/whitelist.php?v={{ pma_version }}&amp;lang=en"></script>
+<script data-cfasync="false" type="text/javascript" src="js/vendor/sprintf.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/ajax.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/keyhandler.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/vendor/jquery/jquery-ui.min.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/vendor/js.cookie.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/functions.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/config.js?v={{ pma_version }}"></script>
+<script data-cfasync="false" type="text/javascript" src="js/messages.php?l=en&amp;v={{ pma_version }}&amp;lang=en"></script>
+</head>
+<body class="loginform">
+<div id="page_content"><div class="container">
+<a href="./url.php?url=https%3A%2F%2Fwww.phpmyadmin.net%2F" target="_blank" rel="noopener noreferrer" class="logo"><img src="./themes/pmahomme/img/logo_right.png" id="imLogo" name="imLogo" alt="phpMyAdmin" border="0" /></a>
+<h1>Welcome to <bdo dir="ltr" lang="en">phpMyAdmin</bdo></h1>
+<noscript><div class="error"><img src="themes/dot.gif" title="" alt="" class="icon ic_s_error" /> Javascript must be enabled past this point!</div></noscript>
+<div class="hide" id="js-https-mismatch"><div class="error"><img src="themes/dot.gif" title="" alt="" class="icon ic_s_error" /> There is a mismatch between HTTPS indicated on the server and client. This can lead to non working phpMyAdmin or a security risk. Please fix your server configuration to indicate HTTPS properly.</div></div>
+<div class="hide js-show"><form method="get" action="index.php" class="disableAjax"><input type="hidden" name="token" value="{{ token }}" /><fieldset><legend lang="en" dir="ltr">Language</legend><select name="lang" class="autosubmit" lang="en" dir="ltr" id="sel-lang"><option value="en" selected="selected">English</option></select></fieldset></form></div>
+<br />
+<div class="error"><img src="themes/dot.gif" title="" alt="" class="icon ic_s_error" /> Cannot log in to the MySQL server</div>
+<!-- Login form -->
+<form method="post" id="login_form" action="index.php" name="login_form" class="disableAjax hide login js-show form-horizontal">
+<fieldset>
+<legend>Log in<a href="./doc/html/index.html" target="documentation"><img src="themes/dot.gif" title="Documentation" alt="Documentation" class="icon ic_b_help" /></a></legend>
+<div class="item">
+<label for="input_username">Username:</label>
+<input type="text" name="pma_username" id="input_username" value="" size="24" class="textfield" autocomplete="username" />
+</div>
+<div class="item">
+<label for="input_password">Password:</label>
+<input type="password" name="pma_password" id="input_password" value="" size="24" class="textfield" autocomplete="current-password" />
+</div>
+<input type="hidden" name="server" value="1" /></fieldset><fieldset class="tblFooters">
+<input value="Go" type="submit" id="input_go" /><input type="hidden" name="target" value="index.php" /><input type="hidden" name="token" value="{{ token }}" /></fieldset>
+</form>
+</div></div>
+</body>
+</html>

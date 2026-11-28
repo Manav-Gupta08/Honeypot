@@ -1,0 +1,63 @@
+name: phpmyadmin
+description: phpMyAdmin login page with Ubuntu 20.04 package versions, served by nginx and PHP-FPM
+interaction_level: 2
+server: nginx/1.18.0 (Ubuntu)
+headers:
+  X-Powered-By: PHP/7.4.3
+variables:
+  pma_version: 4.9.5deb2
+  token: 4b3f5c2a7e1d6f8a9c0b2d4e6f1a3c5e
+error_page: error.html
+routes:
+  - path: /
+    body_file: login.html
+    headers: &pma-headers
+      X-Frame-Options: DENY
+      Referrer-Policy: no-referrer
+      X-XSS-Protection: 1; mode=block
+      X-Content-Type-Options: nosniff
+      X-Permitted-Cross-Domain-Policies: none
+      X-Robots-Tag: noindex, nofollow
+      Cache-Control: no-store, no-cache, must-revalidate, pre-check=0, post-check=0, max-age=0
+      Pragma: no-cache
+      Set-Cookie: pma_lang=en; path=/; HttpOnly
+  - path: /index.php
+    methods: [GET]
+    body_file: login.html
+    headers: *pma-headers
+  - path: /index.php
+    methods: [POST]
+    body_file: login-failed.html
+    login:
+      kind: form
+      username_field: pma_username
+      password_field: pma_password
+    headers: *pma-headers
+  - path: /phpmyadmin
+    status: 301
+    methods: [GET, POST]
+    headers:
+      Location: /phpmyadmin/
+  - path: /phpmyadmin/
+    body_file: login.html
+    headers: *pma-headers
+  - path: /phpmyadmin/index.php
+    methods: [GET]
+    body_file: login.html
+    headers: *pma-headers
+  - path: /phpmyadmin/index.php
+    methods: [POST]
+    body_file: login-failed.html
+    login:
+      kind: form
+      username_field: pma_username
+      password_field: pma_password
+    headers: *pma-headers
+  - path: /setup/
+    match: prefix
+    status: 403
+    body_file: forbidden.html
+  - path: /phpmyadmin/setup/
+    match: prefix
+    status: 403
+    body_file: forbidden.html
