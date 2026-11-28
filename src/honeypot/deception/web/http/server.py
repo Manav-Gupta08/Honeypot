@@ -31,6 +31,7 @@ from honeypot.deception.web.forms import (
     content_type_parameter,
     extract_xmlrpc_credentials,
     media_type,
+    parse_json_fields,
     parse_multipart,
     parse_urlencoded,
 )
@@ -363,12 +364,12 @@ class HTTPConnectionHandler:
                     },
                 )
             return
-        fields = dict(form_fields)
+        fields = parse_json_fields(request.body) if login.kind == "json" else dict(form_fields)
         if login.username_field in fields or login.password_field in fields:
             session.emit(
                 EventType.AUTHENTICATION_ATTEMPT,
                 {
-                    "method": "form",
+                    "method": login.kind,
                     "username": fields.get(login.username_field, ""),
                     "password": fields.get(login.password_field),
                     "target": path,
