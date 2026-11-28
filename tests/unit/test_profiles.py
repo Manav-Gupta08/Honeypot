@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -21,11 +22,18 @@ def make_profile(tmp_path: Path, yaml_text: str, files: dict[str, str] | None = 
 
 
 def test_builtin_profiles_load() -> None:
-    assert builtin_profiles() == ["nginx-default", "wordpress"]
+    assert builtin_profiles() == [
+        "api-gateway",
+        "nginx-default",
+        "phpmyadmin",
+        "router",
+        "wordpress",
+    ]
     for name in builtin_profiles():
         profile = load_builtin_profile(name)
         assert profile.name == name
-        assert profile.server == "nginx/1.18.0 (Ubuntu)"
+        expected = "Boa/0.94.14rc21" if name == "router" else "nginx/1.18.0 (Ubuntu)"
+        assert profile.server == expected
 
 
 def test_nginx_default_profile() -> None:
@@ -63,6 +71,70 @@ def test_wordpress_profile_routes() -> None:
     users = profile.match("GET", "/wp-json/wp/v2/users").route
     assert users is not None
     assert users.response.content_type.startswith("application/json")
+
+
+def test_phpmyadmin_profile() -> None:
+    profile = load_builtin_profile("phpmyadmin")
+    assert profile.interaction_level == 2
+    for path in ("/", "/index.php", "/phpmyadmin/", "/phpmyadmin/index.php"):
+        page = profile.match("GET", path).route
+        assert page is not None
+        assert page.login is None
+        assert b'name="pma_username"' in page.response.body
+        assert b"Cannot log in" not in page.response.body
+    for path in ("/index.php", "/phpmyadmin/index.php"):
+        post = profile.match("POST", path).route
+        assert post is not None
+        assert post.login is not None
+        assert (post.login.username_field, post.login.password_field) == (
+            "pma_username",
+            "pma_password",
+        )
+        assert b"Cannot log in to the MySQL server" in post.response.body
+    redirect = profile.match("GET", "/phpmyadmin").route
+    assert redirect is not None
+    assert redirect.response.status == 301
+    assert ("Location", "/phpmyadmin/") in redirect.response.headers
+    setup = profile.match("GET", "/phpmyadmin/setup/index.php").route
+    assert setup is not None
+    assert setup.response.status == 403
+    assert b"<center>nginx/1.18.0 (Ubuntu)</center>" in setup.response.body
+
+
+def test_router_profile_asks_for_basic_auth() -> None:
+    profile = load_builtin_profile("router")
+    assert profile.interaction_level == 1
+    assert profile.match("GET", "/").route is None
+    response = profile.not_found()
+    assert response.status == 401
+    assert ("WWW-Authenticate", 'Basic realm="Broadband Router"') in response.headers
+    assert b"401 Unauthorized" in response.body
+    assert b"<TITLE>405 Method Not Allowed</TITLE>" in profile.error(405).body
+
+
+def test_api_gateway_profile() -> None:
+    profile = load_builtin_profile("api-gateway", {"api_title": 'Acme "Core" API'})
+    index = profile.match("GET", "/").route
+    assert index is not None
+    assert json.loads(index.response.body)["name"] == 'Acme "Core" API'
+    spec = profile.match("GET", "/openapi.json").route
+    assert spec is not None
+    document = json.loads(spec.response.body)
+    assert document["info"] == {"title": 'Acme "Core" API', "version": "2.3.1"}
+    assert "/auth/login" in document["paths"]
+    login = profile.match("POST", "/api/v1/auth/login").route
+    assert login is not None
+    assert login.login is not None
+    assert login.login.kind == "json"
+    assert login.response.status == 401
+    protected = profile.match("DELETE", "/api/v1/users/1").route
+    assert protected is not None
+    assert protected.response.status == 401
+    assert ("WWW-Authenticate", 'Bearer realm="api"') in protected.response.headers
+    missing = profile.not_found()
+    assert missing.status == 404
+    assert missing.content_type.startswith("application/json")
+    assert json.loads(missing.body)["error"] == "not_found"
 
 
 def test_variables_are_escaped_for_json(tmp_path: Path) -> None:
