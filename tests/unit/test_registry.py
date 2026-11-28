@@ -98,10 +98,10 @@ def test_conflicting_ids_are_rejected() -> None:
             {
                 "protocols": (
                     ProtocolSpec("a", Transport.TCP, 1),
-                    ProtocolSpec("a", Transport.UDP, 1),
+                    ProtocolSpec("a", Transport.TCP, 2),
                 )
             },
-            "unique",
+            "once per transport",
         ),
         ({"protocols": (ProtocolSpec("a", Transport.TCP, 0),)}, "invalid default port"),
     ],
