@@ -1,0 +1,39 @@
+name: api-gateway
+description: JSON API behind nginx with a login endpoint, token authentication and an OpenAPI document
+interaction_level: 2
+server: nginx/1.18.0 (Ubuntu)
+variables:
+  api_title: Northwind API
+  api_version: 2.3.1
+error_page: error.html
+not_found:
+  status: 404
+  content_type: application/json
+  body: '{"error":"not_found","message":"No route matches the request"}'
+routes:
+  - path: /
+    content_type: application/json
+    body: '{"name":"{{ api_title }}","version":"{{ api_version }}","documentation":"/openapi.json"}'
+  - path: /health
+    content_type: application/json
+    body: '{"status":"UP"}'
+  - path: /openapi.json
+    content_type: application/json
+    body_file: openapi.json
+  - path: /api/v1/auth/login
+    methods: [POST]
+    status: 401
+    content_type: application/json
+    body: '{"error":"invalid_credentials","message":"Invalid username or password"}'
+    login:
+      kind: json
+      username_field: username
+      password_field: password
+  - path: /api/
+    match: prefix
+    methods: [GET, POST, PUT, PATCH, DELETE]
+    status: 401
+    content_type: application/json
+    headers:
+      WWW-Authenticate: Bearer realm="api"
+    body: '{"error":"unauthorized","message":"Missing or invalid access token"}'
