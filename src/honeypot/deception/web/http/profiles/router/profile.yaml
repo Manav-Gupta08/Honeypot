@@ -1,0 +1,12 @@
+name: router
+description: Web interface of a home router that asks for HTTP Basic authentication on every page
+interaction_level: 1
+server: Boa/0.94.14rc21
+error_page: error.html
+# Every path asks for credentials, which are recorded from the Authorization header.
+not_found:
+  status: 401
+  content_type: text/html
+  body_file: unauthorized.html
+  headers:
+    WWW-Authenticate: Basic realm="Broadband Router"
