@@ -53,7 +53,7 @@ def _check_headers(headers: dict[str, str]) -> dict[str, str]:
 
 
 class LoginCapture(StrictModel):
-    kind: Literal["form", "xmlrpc"] = "form"
+    kind: Literal["form", "json", "xmlrpc"] = "form"
     username_field: str = Field(default="username", min_length=1, max_length=128)
     password_field: str = Field(default="password", min_length=1, max_length=128)
 
