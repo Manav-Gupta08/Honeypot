@@ -3,6 +3,7 @@ from honeypot.deception.web.forms import (
     content_type_parameter,
     extract_xmlrpc_credentials,
     media_type,
+    parse_json_fields,
     parse_multipart,
     parse_urlencoded,
 )
@@ -105,3 +106,19 @@ def test_xmlrpc_ignores_irrelevant_or_malformed_calls() -> None:
     assert extract_xmlrpc_credentials(b"<methodCall><unclosed>") == []
     assert extract_xmlrpc_credentials(b"<other/>") == []
     assert extract_xmlrpc_credentials(b"\xff\xfe<\x00") == []
+
+
+def test_parse_json_fields() -> None:
+    body = b'{"username": "admin", "password": "p@ss", "remember": true, "pin": 1234, "x": {}}'
+    assert parse_json_fields(body) == {
+        "username": "admin",
+        "password": "p@ss",
+        "remember": "true",
+        "pin": "1234",
+    }
+    assert parse_json_fields(b'{"user": null, "list": [1]}') == {}
+
+
+def test_parse_json_fields_rejects_bad_input() -> None:
+    for body in (b"", b"not json", b"[1, 2]", b'"text"', b"\xff\xfe", b"[" * 100_000):
+        assert parse_json_fields(body) == {}
