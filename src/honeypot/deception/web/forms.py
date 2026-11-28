@@ -1,10 +1,12 @@
-"""Parsing of request bodies: URL-encoded forms, multipart uploads and XML-RPC calls.
+"""Parsing of request bodies: URL-encoded forms, multipart uploads, JSON objects and
+XML-RPC calls.
 
 These parsers only extract data for recording. They are bounded in the number of
 parts and values they return and never fail on malformed input; anything they
 cannot parse is simply not extracted.
 """
 
+import json
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -67,6 +69,24 @@ def parse_urlencoded(body: bytes) -> list[tuple[str, str]]:
     return parse_qsl(
         decode_bytes(body), keep_blank_values=True, max_num_fields=None, errors="replace"
     )[:MAX_PARTS]
+
+
+def parse_json_fields(body: bytes) -> dict[str, str]:
+    """Top-level members of a JSON object body. Numbers and booleans become their JSON
+    text; nested objects, arrays and nulls are skipped."""
+    try:
+        document = json.loads(body)
+    except (ValueError, RecursionError):
+        return {}
+    if not isinstance(document, dict):
+        return {}
+    fields: dict[str, str] = {}
+    for key, value in list(document.items())[:MAX_PARTS]:
+        if isinstance(value, str):
+            fields[key] = value
+        elif isinstance(value, bool | int | float):
+            fields[key] = json.dumps(value)
+    return fields
 
 
 def parse_multipart(body: bytes, boundary: str) -> list[FormPart]:
