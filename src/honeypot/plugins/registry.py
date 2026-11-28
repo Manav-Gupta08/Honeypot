@@ -38,7 +38,13 @@ from honeypot.telemetry.events import Transport
 logger = logging.getLogger(__name__)
 
 ENTRY_POINT_GROUP = "honeypot.plugins"
-BUILTIN_PLUGINS: tuple[str, ...] = ("honeypot.deception.web.http.plugin:HTTPHoneypot",)
+BUILTIN_PLUGINS: tuple[str, ...] = (
+    "honeypot.deception.web.http.plugin:HTTPHoneypot",
+    "honeypot.deception.remote.ftp.plugin:FTPHoneypot",
+    "honeypot.deception.remote.ssh.plugin:SSHHoneypot",
+    "honeypot.deception.remote.telnet.plugin:TelnetHoneypot",
+    "honeypot.deception.infrastructure.dns.plugin:DNSHoneypot",
+)
 
 _PLUGIN_ID = re.compile(PLUGIN_ID_PATTERN)
 _PROTOCOL_NAME = re.compile(PLUGIN_ID_PATTERN)
@@ -85,9 +91,10 @@ def validate_plugin_class(candidate: object) -> type[HoneypotPlugin]:
         )
     if not metadata.protocols:
         problems.append("must declare at least one protocol")
-    protocol_names = [spec.name for spec in metadata.protocols]
-    if len(protocol_names) != len(set(protocol_names)):
-        problems.append("protocol names must be unique")
+    # One protocol may be served over both transports, as DNS is.
+    protocol_keys = [(spec.name, spec.transport) for spec in metadata.protocols]
+    if len(protocol_keys) != len(set(protocol_keys)):
+        problems.append("each protocol may be declared once per transport")
     for spec in metadata.protocols:
         if not _PROTOCOL_NAME.match(spec.name):
             problems.append(f"protocol name {spec.name!r} must match {PLUGIN_ID_PATTERN}")
