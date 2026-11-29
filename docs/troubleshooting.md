@@ -27,6 +27,12 @@
 : The `host` is not an address of this machine. Use `0.0.0.0` or `::` for all
   interfaces, or an address shown by `ip addr`.
 
+**`cannot listen on ...:53/udp: Address already in use`**
+
+: On Ubuntu, `systemd-resolved` holds port 53 on `127.0.0.53`. Listen on a specific
+  public address, or disable its stub listener. See
+  [DNS deployment](protocols/dns.md#deployment).
+
 **`no honeypot could be started (...)`**
 
 : Every enabled instance failed. The message lists each failure. The process exits
@@ -79,6 +85,22 @@
 : The HTTP limits `max_header_bytes` and `max_body_bytes` were exceeded. The
   request is still recorded: an oversized body as a `request.received` event with
   `body_truncated` set, and an oversized header block as a `protocol.violation`.
+
+**SSH clients warn that the host key has changed**
+
+: Without `host_key_directory`, the SSH honeypot creates new keys at every start.
+  Set it to a directory under the state directory so the keys are kept.
+
+**FTP logins work but `LIST`, `RETR` and `STOR` hang or fail**
+
+: Passive data connections cannot reach the sensor. Publish the `passive_ports`
+  range as well as the control port, and set `passive_address` to the address
+  clients connect to when the sensor is behind NAT or in a container.
+
+**An SSH session closes in the middle of an `scp` upload**
+
+: The connection reached `limits.max_bytes_per_session`. Raise it for the SSH
+  instance to receive larger files.
 
 ## Inspecting data
 
