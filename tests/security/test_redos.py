@@ -12,6 +12,13 @@ from typing import Any
 
 import pytest
 
+from honeypot.deception.infrastructure.dns import zone
+from honeypot.deception.remote.ftp import plugin as ftp_plugin
+from honeypot.deception.remote.ssh import server as ssh_server
+from honeypot.deception.shell import arithmetic, parser
+from honeypot.deception.shell import shell as shell_module
+from honeypot.deception.shell.commands import builtins
+from honeypot.deception.system import profile
 from honeypot.deception.web import detection, forms
 from honeypot.deception.web.detection import RequestView, detect
 from honeypot.deception.web.http import server
@@ -68,11 +75,25 @@ def _collect(value: Any, found: dict[str, re.Pattern[Any]], name: str) -> None:
 
 def _patterns() -> dict[str, re.Pattern[Any]]:
     found: dict[str, re.Pattern[Any]] = {}
-    for module in (detection, forms, server):
+    modules = (
+        detection,
+        forms,
+        server,
+        arithmetic,
+        parser,
+        shell_module,
+        builtins,
+        profile,
+        ftp_plugin,
+        ssh_server,
+        zone,
+    )
+    for module in modules:
         for attribute, value in vars(module).items():
             if attribute.startswith("__"):
                 continue
-            _collect(value, found, f"{module.__name__.rsplit('.', 1)[-1]}.{attribute}")
+            label = module.__name__.removeprefix("honeypot.deception.")
+            _collect(value, found, f"{label}.{attribute}")
     return found
 
 
