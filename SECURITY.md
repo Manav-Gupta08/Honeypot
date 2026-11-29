@@ -43,13 +43,21 @@ These properties are enforced in code and covered by automated tests.
 
 - **Nothing is executed.** No input is passed to a shell, interpreter, template
   engine, deserializer or `eval`. XML is parsed only after documents that declare a
-  DOCTYPE or entities are rejected.
+  DOCTYPE or entities are rejected. The simulated shell of SSH, Telnet and FTP is a
+  parser and a set of Python functions working on an in-memory filesystem: it never
+  starts a process or touches a real file, and arithmetic, globbing and text tools
+  are written so that no input makes them slow.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
-  Plugins must declare outbound network needs in their metadata, and none of the
-  built-in plugins does.
-- **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size,
-  name and a bounded preview. Its content is never written to disk.
+  `wget`, `curl` and the other network commands of the simulated shell only pretend.
+  FTP active mode and SSH port forwarding are refused, and the DNS honeypot never
+  forwards a query. Plugins must declare outbound network needs in their metadata,
+  and none of the built-in plugins does.
+- **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
+  and name, and an HTTP request keeps a bounded preview of its body. File content is
+  never written to disk. Files sent over SSH or FTP are kept
+  in the session's in-memory filesystem, within a per-session quota, and discarded
+  when the connection ends.
 - **Bounded resources.** Each listener enforces limits on:
   - total connections,
   - connections per source,
@@ -58,11 +66,13 @@ These properties are enforced in code and covered by automated tests.
   - session length,
   - bytes per session.
 
-  HTTP enforces header, body and request-count limits. The set of tracked sources is
+  HTTP enforces header, body and request-count limits. The shell bounds line length,
+  output, commands per line and nesting. The set of tracked sources is
   bounded and fails closed when full. The event queue is bounded: when it is full,
   events are dropped and counted, and the services keep working.
 - **No reflection amplification.** UDP replies are capped at a configurable multiple
-  of the request size.
+  of the request size. The DNS honeypot sends a truncated reply, or none, when a full
+  one would exceed the cap, and drops DNS responses sent to it.
 - **Linear-time detection.** Every detection pattern is tested against long
   adversarial inputs to rule out catastrophic backtracking (ReDoS).
 - **Safe output.** Attacker-controlled text is escaped before it reaches a terminal
@@ -97,12 +107,15 @@ The code cannot enforce everything. When deploying:
    someone. Restrict access, define a retention period and comply with applicable
    law.
 6. **Use real certificates carefully.** Never reuse a production private key for a
-   decoy TLS listener.
+   decoy TLS listener or SSH host key.
+7. **Keep SSH host keys private.** Store `host_key_directory` outside anything a decoy
+   service can reach, and keep the real SSH server on another port restricted to
+   trusted addresses.
 
 ## Known limitations
 
-- Interaction levels 3 (simulated system) and 4 (isolated real environment) are not
-  implemented yet. Plugins that execute untrusted code are only accepted at level 4.
+- Interaction level 4 (isolated real environment) is not implemented yet. Plugins
+  that execute untrusted code are only accepted at level 4.
 - There is no management API yet, so authentication, role-based access control and
   audit logging of operator actions are not implemented. They are on the roadmap.
 - A determined adversary can fingerprint any emulated service. Profiles reduce
