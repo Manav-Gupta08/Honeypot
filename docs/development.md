@@ -67,6 +67,7 @@ Runtime dependencies are deliberately few:
 | pydantic | Validation of configuration, plugin settings and events with clear error messages |
 | PyYAML | Configuration and profile files (safe loader only) |
 | h11 | Strict HTTP/1.1 parsing without I/O, so the honeypot controls every response byte |
+| asyncssh | The SSH protocol: key exchange, encryption and authentication. It brings in `cryptography`. |
 
 Everything else comes from the standard library: asyncio, ssl, sqlite3,
 xml.etree.ElementTree (after DOCTYPE and entity declarations are rejected), and
