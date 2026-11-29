@@ -148,7 +148,7 @@ Built-in plugins are listed in `BUILTIN_PLUGINS` in `honeypot/plugins/registry.p
 | `version` | yes | Semantic version of the plugin, for example `1.2.0`. |
 | `description` | yes | One sentence. |
 | `category` | yes | A `PluginCategory`: `network`, `web`, `database`, `iot`, `ics`, `cloud`, `infrastructure`, `malware` or `client`. |
-| `protocols` | yes | At least one `ProtocolSpec(name, transport, default_port)`. Names must be unique. |
+| `protocols` | yes | At least one `ProtocolSpec(name, transport, default_port)`. A name may appear once per transport, so one plugin can serve the same protocol over TCP and UDP. |
 | `interaction_levels` | yes | The `InteractionLevel` values the plugin can provide. |
 | `settings_model` | no | A pydantic model class. Defaults to a model that accepts no settings. |
 | `dependencies` | no | Ids of plugins that must start before this one. |
