@@ -6,6 +6,40 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- SSH honeypot that looks like OpenSSH on Ubuntu. It records client software,
+  passwords, public key fingerprints and port forwarding requests, and gives allowed
+  logins a simulated shell, remote commands and `scp` uploads. Host keys can be kept
+  across restarts.
+- Telnet honeypot with option negotiation, a Linux login prompt and the simulated
+  shell.
+- FTP honeypot that looks like vsftpd: anonymous and user logins, passive transfers,
+  uploads and downloads, and detection of FTP bounce and `SITE` command attacks.
+  Active mode is refused.
+- DNS honeypot over UDP and TCP: authoritative answers for configured zones with
+  wildcards, CNAME chains, negative answers and EDNS. It refuses recursion and zone
+  transfers, recognises fingerprinting and open resolver probes, and truncates or
+  suppresses UDP replies to stay within the amplification guard.
+- Simulated Linux system shared by SSH, Telnet and FTP: system profiles, a per-session
+  in-memory filesystem with quotas, and a bash-like shell with loops, arithmetic,
+  redirections, pipelines and scripts. Commands are implemented in Python and tagged
+  by intent. Nothing is executed on the host and nothing reaches the network.
+- Credential rules that decide which logins succeed on SSH, Telnet and FTP.
+- HTTP profiles `phpmyadmin`, `router` and `api-gateway`, and JSON login capture.
+- Event schema 1.1: `client.identified` and `query.received` events, and the
+  `key_fingerprint` and `prompt` fields. Events of version 1.0 are still read.
+- Dependency on asyncssh for the SSH protocol, which provides key exchange,
+  encryption and authentication. It runs on connections accepted by the platform's
+  own listener, so all limits and session events still apply.
+
+### Changed
+
+- A plugin may declare the same protocol name once per transport, so one plugin can
+  serve a protocol over both TCP and UDP.
+- The container image and compose file publish the new services, and the compose
+  memory limit is 512 MiB.
+
 ## [0.1.0]
 
 First development release: the platform core and the HTTP honeypot.
