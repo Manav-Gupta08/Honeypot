@@ -1,8 +1,8 @@
 # Configuration used by the container image.
 #
 # All state lives under /var/lib/honeypot, which is the only writable path in the
-# container. The process listens on unprivileged port 8080; publish it on port 80
-# of the host with the container runtime.
+# container. The process listens on unprivileged ports; the compose file publishes
+# them on the standard ports of the host.
 
 version: 1
 
@@ -33,3 +33,35 @@ honeypots:
         port: 8080
     settings:
       profile: wordpress
+
+  - plugin: ssh
+    name: ssh
+    listen:
+      - host: 0.0.0.0
+        port: 2222
+    settings:
+      # Keep host keys in the volume so they survive restarts and upgrades.
+      host_key_directory: /var/lib/honeypot/ssh-keys
+
+  - plugin: telnet
+    name: telnet
+    listen:
+      - host: 0.0.0.0
+        port: 2323
+
+  - plugin: ftp
+    name: ftp
+    listen:
+      - host: 0.0.0.0
+        port: 2121
+    settings:
+      passive_ports: [30000, 30009]
+      # Passive replies announce the container's address unless this is set to
+      # the address clients reach the host on.
+      # passive_address: 203.0.113.10
+
+  - plugin: dns
+    name: dns
+    listen:
+      - host: 0.0.0.0
+        port: 5053
