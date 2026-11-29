@@ -94,3 +94,93 @@ honeypots:
       body_preview_bytes: 2048
       max_requests_per_connection: 100
       keep_alive: true
+
+  # SSH with a simulated Ubuntu server behind it. Every login attempt is recorded;
+  # logins that the credential rules allow get a shell on the simulated system.
+  - plugin: ssh
+    name: ssh
+    listen:
+      - host: 127.0.0.1
+        port: 2222
+    settings:
+      # Rules are checked in order and the first match decides. "*" matches
+      # anything. Without any allow rule, credentials are only recorded.
+      credentials:
+        - {username: root, password: "", allow: false}
+        - {username: root, password: "*", allow: true}
+      max_auth_attempts: 3           # failed logins before the connection is closed
+      failure_delay_seconds: 2.0
+      login_timeout_seconds: 120
+      server_version: OpenSSH_8.2p1 Ubuntu-4ubuntu0.11
+      host_key_types: [rsa, ecdsa, ed25519]
+      # Keep host keys between restarts; without this they change at every start.
+      host_key_directory: ../var/ssh-keys
+      # banner: "Authorized access only.\n"
+      max_upload_bytes: 8388608      # per uploaded file (scp)
+      # The simulated machine. Use system_profile_path for a profile directory of
+      # your own instead.
+      system_profile: ubuntu-server
+      filesystem_quota_bytes: 8388608  # what one session may write
+      max_new_files: 2000
+
+  # Telnet login prompt with the same simulated system.
+  - plugin: telnet
+    name: telnet
+    listen:
+      - host: 127.0.0.1
+        port: 2323
+    settings:
+      # Text before the login prompt. Defaults to the profile's /etc/issue.net.
+      # banner: "Ubuntu 20.04.6 LTS\n"
+      credentials:
+        - {username: root, password: "", allow: false}
+        - {username: root, password: "*", allow: true}
+      system_profile: ubuntu-server
+
+  # FTP server. Anonymous users see an empty directory they can upload to; other
+  # allowed logins see the whole simulated system. Uploads are hashed and recorded.
+  - plugin: ftp
+    name: ftp
+    listen:
+      - host: 127.0.0.1
+        port: 2121
+    settings:
+      banner: (vsFTPd 3.0.3)
+      credentials:
+        - {username: anonymous}
+        - {username: ftp}
+      anonymous_root: /srv/ftp
+      # Passive mode only: the honeypot never connects out, so PORT is refused.
+      passive_ports: [30000, 30009]
+      # Address announced in PASV replies. Defaults to the address the client
+      # connected to; set it to the public address behind NAT.
+      # passive_address: 203.0.113.10
+      data_timeout_seconds: 30
+      max_upload_bytes: 8388608
+
+  # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
+  # are refused, so the server cannot be used as an open resolver.
+  - plugin: dns
+    name: dns
+    listen:
+      - host: 127.0.0.1
+        port: 5053
+    limits:
+      max_response_ratio: 3.0        # UDP replies larger than this are truncated
+    settings:
+      version: 9.16.1-Ubuntu         # answer to version.bind; null refuses it
+      # hostname: ns1                # answer to hostname.bind; null refuses it
+      minimal_any: true
+      zones:
+        - origin: example.com
+          ttl: 300
+          # serial: 1                # defaults to the start time in seconds
+          records:
+            - {type: NS, value: ns1}
+            - {type: A, value: 192.0.2.10}
+            - {type: MX, value: 10 mail}
+            - {type: TXT, value: "v=spf1 mx -all"}
+            - {name: www, type: CNAME, value: "@"}
+            - {name: mail, type: A, value: 192.0.2.25}
+            - {name: ns1, type: A, value: 192.0.2.53}
+            - {name: "*.dev", type: A, value: 192.0.2.80}
