@@ -104,7 +104,7 @@ different names, addresses and settings.
 | `enabled` | boolean | `true` | Disabled instances are validated but not started. |
 | `listen` | list | see below | Addresses to listen on. |
 | `limits` | mapping | see below | Resource limits for this instance. |
-| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. For the HTTP plugin, see [HTTP settings](protocols/http.md#settings). |
+| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. See the settings of [HTTP](protocols/http.md#settings), [SSH](protocols/ssh.md#settings), [Telnet](protocols/telnet.md#settings), [FTP](protocols/ftp.md#settings) and [DNS](protocols/dns.md#settings). |
 
 ### listen
 
