@@ -2,13 +2,13 @@
 
 Every observation is recorded as an event. All events share one envelope. The `data`
 payload depends on the event type and is validated against a fixed model for that
-type. The schema is versioned: this document describes version `1.0`.
+type. The schema is versioned: this document describes version `1.1`.
 
 ## Envelope
 
 | Field | Type | Description |
 |---|---|---|
-| `schema_version` | string | Always `"1.0"` for this version. |
+| `schema_version` | string | `"1.1"` for events written by this version. Events of version `1.0` are still read. |
 | `event_id` | UUID | Unique id of the event. Used to de-duplicate retried deliveries. |
 | `type` | string | One of the [event types](#event-types). |
 | `timestamp` | string | UTC time with microseconds, in ISO 8601 format. |
@@ -43,17 +43,31 @@ first 100.
 | `session.ended` | A session closes | `reason`, `duration_seconds`, `event_count` |
 | `connection.opened` | A TCP connection is accepted | `tls` (boolean) |
 | `connection.closed` | A TCP connection ends | `reason`, `duration_seconds`, `bytes_received`, `bytes_sent` |
-| `authentication.attempt` | Credentials are submitted | `method`, `username`, `password` (nullable), `target` (nullable) |
+| `authentication.attempt` | Credentials are submitted | `method`, `username`, `password` (nullable), `target` (nullable), `key_fingerprint` (nullable) |
 | `authentication.success` | A simulated login is accepted | `method`, `username` |
-| `command.executed` | A command is submitted to a simulated system | `command`, `working_directory` (nullable) |
+| `command.executed` | A command is submitted to a simulated system | `command`, `working_directory` (nullable), `prompt` (nullable) |
 | `request.received` | An application request is parsed | `method`, `target`, `path`, `query`, `http_version`, `host`, `user_agent`, `headers` (list of `[name, value]`), `body_size`, `body_sha256`, `body_preview`, `body_truncated` |
 | `file.uploaded` | A client sends a file | `filename`, `size`, `sha256`, `content_type`, `truncated` |
 | `file.downloaded` | A client retrieves a file | same as `file.uploaded` |
 | `protocol.violation` | Input violates the protocol | `reason`, `detail`, `raw_preview` |
 | `exploit.attempt` | A detection rule matches | `category`, `rule_id`, `description`, `confidence` (`low`, `medium`, `high`), `location`, `evidence`, `related_event_id` |
 | `service.enumerated` | Reconnaissance is recognised | `category`, `rule_id`, `description`, `resource`, `related_event_id` |
+| `client.identified` | A client announces its software | `software`, `detail` (nullable) |
+| `query.received` | A DNS query is answered | `name`, `query_type`, `query_class`, `opcode`, `recursion_desired`, `response_code`, `transaction_id` |
 
 `related_event_id` links a finding to the `request.received` event that caused it.
+
+Field notes:
+- `method` of `authentication.attempt` names how the credentials arrived:
+  `password` (SSH, Telnet, FTP), `publickey` (SSH), `form`, `json`, `xmlrpc` or
+  `http-basic` (HTTP).
+- `key_fingerprint` is the SHA256 fingerprint of an offered SSH public key, in the
+  format `ssh-keygen -l` prints.
+- `prompt` is set when a command line was typed in answer to a prompt, such as
+  `New password:`, rather than at the shell prompt. Such lines may hold passwords.
+- `client.identified` is emitted once per SSH connection with the client's version
+  line as `detail`.
+- `query.received` is described in [the DNS honeypot](protocols/dns.md#events).
 
 ### Session and connection end reasons
 
@@ -82,12 +96,17 @@ delivered in the order they were emitted.
 | `user-agent:missing` | HTTP | The request had no `User-Agent` header. |
 | `tool:<name>` | HTTP | The `User-Agent` matches a known tool, for example `tool:sqlmap` or `tool:nikto`. |
 | `proxy-request` | HTTP | The request target was an absolute URL (a proxy request). |
+| `command:<kind>` | SSH, Telnet | What a command line tried to do, for example `command:download` or `command:persistence`. See [command tags](simulated-system.md#command-tags). |
+| `client:<name>` | SSH | The client software, for example `client:openssh` or `client:libssh`. |
+| `ssh:scp` | SSH | A file received through `scp`. |
+| `ssh:forwarding` | SSH | A refused port forwarding request. |
+| `dns:<kind>` | DNS | Notable queries and replies, for example `dns:zone-transfer` or `dns:truncated`. See [DNS tags](protocols/dns.md#events). |
 
 ## Example
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "event_id": "9c6c1f5e-2d0b-4a55-9b1e-3f0f6f0ad3c2",
   "type": "exploit.attempt",
   "timestamp": "YYYY-MM-DDTHH:MM:SS.ffffffZ",
