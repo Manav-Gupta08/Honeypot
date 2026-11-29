@@ -29,8 +29,15 @@ Pure logic, without sockets:
 - health status files,
 - web attack detection (positive and negative cases for each rule family), form,
   multipart and XML-RPC parsing,
-- profile loading, escaping and route matching,
+- profile loading, escaping and route matching, for every built-in profile,
 - HTTP helpers such as path normalisation and keep-alive negotiation,
+- the shell parser and interpreter: quoting, expansion, arithmetic, redirections,
+  pipelines, loops, scripts, limits and command tags,
+- the simulated filesystem, system profiles, profile loading safety and credential
+  rules,
+- the DNS message codec, compression pointers, zones, wildcards and CNAME chains,
+- the Telnet terminal and the bridge that runs asyncssh over a listener's
+  connection,
 - that the shipped configuration files are valid.
 
 ### Integration tests (`tests/integration`)
@@ -47,7 +54,17 @@ Real sockets on loopback:
   - malformed and incomplete requests, header and body limits, `100-continue`,
   - login capture for forms, multipart forms, XML-RPC and Basic authentication,
   - exploit and reconnaissance detection, path traversal handling,
-  - uploads, HTTPS.
+  - uploads, HTTPS,
+  - the `phpmyadmin`, `router` and `api-gateway` profiles, including JSON logins.
+- **SSH honeypot** with a real SSH client (asyncssh): algorithms, password and key
+  authentication, interactive and non-interactive sessions, `scp` uploads, port
+  forwarding, capture-only mode and persistent host keys.
+- **Telnet honeypot:** option negotiation, logins, echo, line editing and byte 255.
+- **FTP honeypot** with the standard library's `ftplib`: logins, passive transfers,
+  uploads and their limit, the anonymous root, active mode and `SITE` attacks.
+- **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
+  wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
+  queries.
 - **Command line:** every command, its output and its exit codes.
 
 ### Security tests (`tests/security`)
@@ -59,7 +76,9 @@ Real sockets on loopback:
   separators and bidirectional overrides in attacker input must not reach the
   console, text logs, JSON Lines or command output unescaped.
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
-  cause no name resolution and no outbound connection.
+  cause no name resolution and no outbound connection. The same holds for network
+  commands in the simulated shell, and for SSH, FTP and DNS sessions that ask for
+  forwarding, active mode or recursion.
 
 ### End-to-end tests (`tests/end_to_end`)
 
@@ -70,6 +89,9 @@ These run `python -m honeypot run` as a separate process with a real configurati
 3. stop the process with SIGTERM and check that it exits cleanly,
 4. check the results through the JSON Lines file and the `sessions` and `events`
    commands.
+
+A second test runs Telnet, SSH and DNS the same way. It logs in, runs commands and
+sends a query, and checks that host keys were written to the configured directory.
 
 ## Writing tests
 
