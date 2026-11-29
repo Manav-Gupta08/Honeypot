@@ -30,7 +30,7 @@ to everything else.
 | No privilege escalation | `no-new-privileges:true` |
 | Read-only root filesystem | `read_only: true`, with `/tmp` as a small tmpfs |
 | Single writable path | the `honeypot-data` volume at `/var/lib/honeypot` |
-| Resource limits | 1 CPU, 256 MiB memory, 128 processes, 4096 open files |
+| Resource limits | 1 CPU, 512 MiB memory, 128 processes, 4096 open files |
 | Bounded container logs | 5 files of 10 MiB |
 | Health check | `honeypot health` against the engine's status file |
 
@@ -51,6 +51,35 @@ To use your own configuration, mount it read-only over the default one:
 
 Keep every writable path under `/var/lib/honeypot`. Do not mount the Docker socket
 or any host directory other than configuration into the container.
+
+### Published ports
+
+| Host port | Service | Container port |
+|---|---|---|
+| 21/tcp | FTP | 2121 |
+| 22/tcp | SSH | 2222 |
+| 23/tcp | Telnet | 2323 |
+| 53/udp, 53/tcp | DNS | 5053 |
+| 80/tcp | HTTP | 8080 |
+| 30000-30009/tcp | FTP passive data | 30000-30009 |
+
+Before starting the container:
+- **Move the host's own SSH server** to another port, such as 2200, and restrict it
+  to trusted addresses. Otherwise port 22 cannot be published, or worse, attackers
+  reach the real server.
+- **Free port 53.** On Ubuntu, `systemd-resolved` listens on `127.0.0.53:53`. Either
+  disable its stub listener (`DNSStubListener=no` in `/etc/systemd/resolved.conf`)
+  or publish DNS on the public address only, for example `"203.0.113.10:53:5053/udp"`.
+- **Set the FTP passive address.** The container sees its own address, not the
+  host's, so set `passive_address` in the FTP settings to the address clients
+  connect to. Without it, logins and commands are recorded but transfers fail.
+
+The SSH host keys are written to `/var/lib/honeypot/ssh-keys` in the volume, so
+they stay the same across restarts and image upgrades. A honeypot whose host key
+changes at every restart is easy to recognise.
+
+Drop the entries of services you do not want to run from both `ports` and the
+configuration.
 
 ### Blocking outbound traffic from the container
 
