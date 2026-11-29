@@ -228,7 +228,7 @@ async def test_wordpress_login_capture(honeypot: Starter) -> None:
             "Content-Type: application/x-www-form-urlencoded",
             "User-Agent: python-requests/2.31",
             method="POST",
-            body=b"log=admin&pwd=Summer2024%21&wp-submit=Log+In",
+            body=b"log=admin&pwd=S3cret%21&wp-submit=Log+In",
         ),
     )
     assert status == 200
@@ -239,8 +239,9 @@ async def test_wordpress_login_capture(honeypot: Starter) -> None:
     assert attempt.data == {
         "method": "form",
         "username": "admin",
-        "password": "Summer2024!",
+        "password": "S3cret!",
         "target": "/wp-login.php",
+        "key_fingerprint": None,
     }
     (received,) = running.events(EventType.REQUEST_RECEIVED)
     assert "tool:python-requests" in received.tags
@@ -289,6 +290,78 @@ async def test_wordpress_xmlrpc_capture(honeypot: Starter) -> None:
         "admin",
         "letmein",
     )
+
+
+async def test_phpmyadmin_login_capture(honeypot: Starter) -> None:
+    running = await honeypot({"profile": "phpmyadmin"})
+    status, headers, _ = await request(running.port, get("/phpmyadmin"))
+    assert status == 301
+    assert headers["location"] == "/phpmyadmin/"
+    status, _, body = await request(
+        running.port,
+        get(
+            "/phpmyadmin/index.php",
+            "Content-Type: application/x-www-form-urlencoded",
+            method="POST",
+            body=b"pma_username=root&pma_password=mysql&server=1",
+        ),
+    )
+    assert status == 200
+    assert b"Cannot log in to the MySQL server" in body
+    await running.flush()
+    (attempt,) = running.events(EventType.AUTHENTICATION_ATTEMPT)
+    assert (attempt.data["method"], attempt.data["username"], attempt.data["password"]) == (
+        "form",
+        "root",
+        "mysql",
+    )
+
+
+async def test_router_asks_for_basic_auth(honeypot: Starter) -> None:
+    running = await honeypot({"profile": "router"})
+    status, headers, body = await request(running.port, get("/"))
+    assert status == 401
+    assert headers["server"] == "Boa/0.94.14rc21"
+    assert headers["www-authenticate"] == 'Basic realm="Broadband Router"'
+    assert b"401 Unauthorized" in body
+    token = base64.b64encode(b"admin:admin").decode()
+    status, _, _ = await request(running.port, get("/", f"Authorization: Basic {token}"))
+    assert status == 401
+    await running.flush()
+    (attempt,) = running.events(EventType.AUTHENTICATION_ATTEMPT)
+    assert (attempt.data["method"], attempt.data["username"], attempt.data["password"]) == (
+        "http-basic",
+        "admin",
+        "admin",
+    )
+
+
+async def test_api_gateway_json_login_capture(honeypot: Starter) -> None:
+    running = await honeypot({"profile": "api-gateway"})
+    status, headers, body = await request(
+        running.port,
+        get(
+            "/api/v1/auth/login",
+            "Content-Type: application/json",
+            method="POST",
+            body=b'{"username": "svc-deploy", "password": "Welcome1!"}',
+        ),
+    )
+    assert status == 401
+    assert headers["content-type"].startswith("application/json")
+    assert b"invalid_credentials" in body
+    status, headers, _ = await request(running.port, get("/api/v1/users"))
+    assert status == 401
+    assert headers["www-authenticate"] == 'Bearer realm="api"'
+    await running.flush()
+    (attempt,) = running.events(EventType.AUTHENTICATION_ATTEMPT)
+    assert attempt.data == {
+        "method": "json",
+        "username": "svc-deploy",
+        "password": "Welcome1!",
+        "target": "/api/v1/auth/login",
+        "key_fingerprint": None,
+    }
 
 
 async def test_basic_auth_capture(honeypot: Starter) -> None:
