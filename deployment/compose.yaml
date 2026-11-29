@@ -2,9 +2,12 @@
 #
 #   docker compose -f deployment/compose.yaml up -d --build
 #
-# The honeypot answers on port 80 of the host. Read deployment.md in the docs
-# directory before exposing it: the host should block outbound traffic from the
-# container, which this file cannot do on its own.
+# The honeypot answers on ports 21, 22, 23, 53 and 80 of the host, and on 30000 to
+# 30009 for passive FTP. Before starting it, move the host's own SSH server to
+# another port and make sure nothing else uses these ports (on Ubuntu,
+# systemd-resolved may hold port 53). Read deployment.md in the docs directory
+# before exposing it: the host should block outbound traffic from the container,
+# which this file cannot do on its own.
 
 name: honeypot
 
@@ -15,7 +18,13 @@ services:
     image: honeypot:0.1.0
     restart: unless-stopped
     ports:
+      - "21:2121"
+      - "22:2222"
+      - "23:2323"
+      - "53:5053/udp"
+      - "53:5053/tcp"
       - "80:8080"
+      - "30000-30009:30000-30009"
     networks:
       - decoy
     volumes:
@@ -36,7 +45,7 @@ services:
       resources:
         limits:
           cpus: "1.0"
-          memory: 256M
+          memory: 512M
     logging:
       driver: json-file
       options:
