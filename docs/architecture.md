@@ -8,8 +8,8 @@ heading. Status markers distinguish what exists from what is planned. See the
 
 1. **One engine, many protocols.** Connection handling, limits, sessions, telemetry
    and health are written once. A protocol plugin contains only protocol behaviour.
-2. **Safe by construction.** The platform never executes, fetches or stores what
-   attackers send. Every resource an attacker can consume is bounded.
+2. **Safe by construction.** The platform never executes, fetches or writes to disk
+   what attackers send. Every resource an attacker can consume is bounded.
 3. **Uniform, trustworthy data.** Every observation becomes a validated, versioned
    event with the same envelope, whichever protocol produced it. Cross-protocol
    analysis is only possible on top of this.
@@ -45,7 +45,7 @@ complexity, failure modes and debugging cost before there is a need for them.
                          |                   |
           +--------------v------+   +--------v-----------------------------+
           | Plugin registry     |   | Plugin instances (deception/)        |
-          | (plugins/)          |   |  HTTP honeypot, ...                  |
+          | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, DNS         |
           | discovery,          |   |  built on NetworkHoneypot            |
           | validation, order   |   +--------+-----------------------------+
           +---------------------+            | PluginContext (restricted)
@@ -81,10 +81,14 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.telemetry` | Event schema, enrichment, pipeline and sinks |
 | `honeypot.storage` | SQLite schema, migrations, writer and read-only reader |
 | `honeypot.sessions` | Session lifecycle and event emission |
-| `honeypot.network` | TCP and UDP listeners, admission control, TLS |
+| `honeypot.network` | TCP and UDP listeners, admission control, TLS, and the bridge that runs asyncio protocol libraries over a listener's connections |
 | `honeypot.plugins` | Plugin contract, `NetworkHoneypot` base class, registry |
 | `honeypot.core` | Engine, health reporting, logging setup |
 | `honeypot.deception.web` | Web attack detection, form parsing, the HTTP honeypot |
+| `honeypot.deception.system` | System profiles and the in-memory filesystem |
+| `honeypot.deception.shell` | Shell parser, interpreter and commands of the simulated system |
+| `honeypot.deception.remote` | SSH, Telnet and FTP honeypots, and the login and credential rules they share |
+| `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
 | `honeypot.cli` | Command-line interface |
 
 Dependencies point downwards in the diagram. `common` depends on nothing. `telemetry`
@@ -203,13 +207,37 @@ silently using defaults.
 **D12. uv and a lockfile.** Dependency versions are locked, and the same lockfile
 drives local development, CI and the container image.
 
+**D13. asyncssh for SSH, on the platform's own sockets.** Key exchange, encryption
+and authentication are too easy to get subtly wrong, and a mistake is both a
+fingerprint and a risk, so SSH uses asyncssh rather than a custom implementation.
+asyncssh expects to own its sockets; a small bridge instead hands it connections
+accepted by the platform's TCP listener.
+*Consequence:* admission control, timeouts, byte limits and session events work for
+SSH exactly as for every other plugin. The algorithms offered are limited to those
+asyncssh implements.
+
+**D14. A simulated system written in Python.** Level 3 is a model, not a machine:
+- the filesystem lives in memory and is copied per connection,
+- the shell parses bash syntax itself,
+- every command is a Python function.
+
+No subprocess, container or real file is ever involved, so nothing an attacker types
+can reach the host. All output and work per command line are bounded.
+*Consequence:* commands behave like their real counterparts only as far as they are
+implemented. Unusual commands, options and shell constructs reveal the emulation.
+
+**D15. DNS answers only with authority.** The DNS honeypot serves its configured
+zones and refuses everything else. It never forwards or resolves a query, so it
+cannot be abused as an open resolver, and its UDP replies are truncated or dropped
+to respect the amplification guard.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
 |---|---|---|
-| 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default`) |
-| 2 | Simulated application state and logic | Implemented (HTTP `wordpress`) |
-| 3 | Simulated operating system, filesystem and shell | Planned |
+| 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, credential capture on SSH, Telnet and FTP) |
+| 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP) |
 | 4 | Disposable, isolated real environment | Planned |
 
 Plugins declare the levels they support, and each running instance reports the one
@@ -229,7 +257,7 @@ intelligence layer:
   - malware collection,
   - client honeypots.
 
-  *HTTP implemented; the rest planned.*
+  *HTTP, SSH, Telnet, FTP and DNS implemented; the rest planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*
 - **Intelligence:**
@@ -248,6 +276,9 @@ intelligence layer:
 - One process hosts every plugin. Plugins are isolated from each other's failures but
   not from each other's memory. Process-per-plugin isolation is planned.
 - Only HTTP/1.1 is served. HTTP/2 and HTTP/3 clients fall back to HTTP/1.1 or fail.
+- The simulated shell does not evaluate `if`, `while`, `until` or `case`: their
+  bodies run once. Changes to the simulated system last only as long as the
+  connection.
 - Detection is signature-based and works on single requests. Correlation across
   requests and protocols is not implemented yet.
 - There is no management API or dashboard. Data is inspected with the command line,
