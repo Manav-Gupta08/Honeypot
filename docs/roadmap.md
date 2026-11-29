@@ -25,8 +25,8 @@ protocol-aware behaviour and pass protocol and integration tests.
 |---|---|---|
 | 1 | Core engine, configuration, plugin interface, event schema | Done |
 | 2 | Networking framework, connection manager, HTTP honeypot | Done |
-| 3 | SSH, Telnet, FTP and DNS | Next |
-| 4 | Database honeypots | Planned |
+| 3 | SSH, Telnet, FTP and DNS | Done |
+| 4 | Database honeypots | Next |
 | 5 | Email, file-sharing and remote-management services | Planned |
 | 6 | IoT and messaging protocols | Planned |
 | 7 | Industrial control systems | Planned |
@@ -78,12 +78,13 @@ protocol-aware behaviour and pass protocol and integration tests.
 
 ### Phase 3: remote access and core infrastructure protocols
 
-- [ ] SSH (level 2 authentication capture, then a level 3 simulated shell)
-- [ ] Telnet with the same shell model as SSH
-- [ ] FTP with credential capture and upload recording
-- [ ] DNS over UDP and TCP, with the amplification guard enforced
-- [ ] Shared simulated filesystem and command model for level 3
-- [ ] More HTTP profiles: an admin panel, a router login page and an API gateway
+- [x] SSH (level 2 authentication capture, then a level 3 simulated shell)
+- [x] Telnet with the same shell model as SSH
+- [x] FTP with credential capture and upload recording
+- [x] DNS over UDP and TCP, with the amplification guard enforced
+- [x] Shared simulated filesystem and command model for level 3
+- [x] More HTTP profiles: an admin panel, a router login page and an API gateway
+- [x] Event schema 1.1: client identification and DNS query events
 
 ### Later phases
 
