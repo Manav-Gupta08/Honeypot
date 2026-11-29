@@ -36,13 +36,16 @@ the locked versions.
 ```console
 $ docker build --tag honeypot:0.1.0 .
 $ docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true \
-    --publish 8080:8080 honeypot:0.1.0
+    --publish 8080:8080 --publish 2222:2222 --publish 2323:2323 \
+    --publish 2121:2121 --publish 30000-30009:30000-30009 \
+    --publish 5053:5053/udp --publish 5053:5053/tcp honeypot:0.1.0
 ```
 
 The image:
 
 - runs `honeypot run --config /etc/honeypot/honeypot.yaml`,
-- serves the WordPress profile on port 8080,
+- serves the WordPress profile on port 8080, SSH on 2222, Telnet on 2323, FTP on
+  2121 with passive ports 30000 to 30009, and DNS on 5053 over UDP and TCP,
 - keeps all state in the `/var/lib/honeypot` volume.
 
 To use your own configuration, mount it over `/etc/honeypot/honeypot.yaml`. Any
@@ -56,10 +59,14 @@ For a complete hardened setup, use `deployment/compose.yaml` as described in the
 
 ```console
 $ honeypot plugins list
-ID    VERSION  CATEGORY  PROTOCOLS      LEVELS  NAME
-http  0.1.0    web       http/tcp:8080  1,2     HTTP honeypot
+ID      VERSION  CATEGORY        PROTOCOLS                   LEVELS  NAME
+dns     0.1.0    infrastructure  dns/udp:5053, dns/tcp:5053  2       DNS honeypot
+ftp     0.1.0    network         ftp/tcp:2121                2,3     FTP honeypot
+http    0.1.0    web             http/tcp:8080               1,2     HTTP honeypot
+ssh     0.1.0    network         ssh/tcp:2222                2,3     SSH honeypot
+telnet  0.1.0    network         telnet/tcp:2323             2,3     Telnet honeypot
 $ honeypot config validate configs/honeypot.example.yaml
-configs/honeypot.example.yaml: valid (2 enabled honeypot instance(s))
+configs/honeypot.example.yaml: valid (6 enabled honeypot instance(s))
 ```
 
 ## Ports below 1024
