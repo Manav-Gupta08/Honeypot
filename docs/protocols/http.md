@@ -34,6 +34,9 @@ or broken profile is reported by `honeypot config validate`.
 |---|---|---|
 | `nginx-default` | 1 | The default welcome page of the Ubuntu nginx package. Every other path returns nginx's `404 Not Found` page. |
 | `wordpress` | 2 | A WordPress site on nginx and PHP. See below. |
+| `phpmyadmin` | 2 | The phpMyAdmin login page of Ubuntu 20.04 on nginx and PHP. See below. |
+| `router` | 1 | The web interface of a home router behind the Boa web server. Every path asks for HTTP Basic credentials. |
+| `api-gateway` | 2 | A JSON API with a login endpoint and token authentication. See below. |
 
 The `wordpress` profile serves these paths:
 
@@ -48,6 +51,29 @@ The `wordpress` profile serves these paths:
 - `/robots.txt`, `/wp-content/`, `/wp-includes/`.
 
 Variables: `site_title`, `site_tagline`, `site_url`, `wp_version`, `author_name`.
+
+The `phpmyadmin` profile serves the login page at `/`, `/index.php`, `/phpmyadmin/`
+and `/phpmyadmin/index.php`. Logins POSTed to either `index.php` are captured and
+always fail with "Cannot log in to the MySQL server". `/phpmyadmin` redirects to
+`/phpmyadmin/`, and the `setup/` directories are forbidden. Variables: `pma_version`,
+`token`.
+
+The `router` profile has no pages: every request is answered with `401` and
+`WWW-Authenticate: Basic realm="Broadband Router"`, the way many routers and IP
+cameras protect their whole interface. Credentials sent in the `Authorization`
+header are captured.
+
+The `api-gateway` profile answers in JSON:
+
+- `/`: the API name and version, pointing to `/openapi.json`,
+- `/health`: `{"status":"UP"}`,
+- `/openapi.json`: an OpenAPI 3.0 document listing login, user, order and admin
+  endpoints,
+- `POST /api/v1/auth/login`: JSON credentials are captured and refused with `401`,
+- any other path under `/api/`: `401` with `WWW-Authenticate: Bearer`,
+- other paths: a JSON `404`.
+
+Variables: `api_title`, `api_version`.
 
 ## Request handling
 
@@ -77,6 +103,7 @@ Variables: `site_title`, `site_tagline`, `site_url`, `wp_version`, `author_name`
 | Source | Event `method` | Trigger |
 |---|---|---|
 | HTML form | `form` | POST to a route with `login: {kind: form}`. Both URL-encoded and multipart bodies are parsed. |
+| JSON | `json` | POST to a route with `login: {kind: json}`. The fields are read from the top level of a JSON object; numbers and booleans are recorded as their JSON text. |
 | XML-RPC | `xmlrpc` | POST to a route with `login: {kind: xmlrpc}`. Calls taking credentials, including inside `system.multicall`. Documents with a DOCTYPE or entity declarations are ignored. |
 | HTTP Basic | `http-basic` | Any request with a valid `Authorization: Basic` header. |
 
@@ -218,7 +245,7 @@ routes:
     methods: [POST]
     body_file: login-failed.html
     login:
-      kind: form                    # form or xmlrpc
+      kind: form                    # form, json or xmlrpc
       username_field: user
       password_field: pass
   - path: /static/
