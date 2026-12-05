@@ -29,9 +29,10 @@ from pydantic import (
 from honeypot.common.text import truncate
 from honeypot.common.timeutil import utc_now
 
-SCHEMA_VERSION: Final = "1.1"
-SchemaVersion = Literal["1.0", "1.1"]
-"""Versions this release reads. Version 1.1 only adds optional fields and event types."""
+SCHEMA_VERSION: Final = "1.2"
+SchemaVersion = Literal["1.0", "1.1", "1.2"]
+"""Versions this release reads. Versions 1.1 and 1.2 only add optional fields and event
+types."""
 MAX_HEADERS = 100
 
 
@@ -67,6 +68,7 @@ class EventType(StrEnum):
     SERVICE_ENUMERATED = "service.enumerated"
     CLIENT_IDENTIFIED = "client.identified"
     QUERY_RECEIVED = "query.received"
+    DATABASE_QUERY = "database.query"
 
 
 class Transport(StrEnum):
@@ -203,6 +205,13 @@ class QueryReceivedData(_Payload):
     transaction_id: int = Field(ge=0, le=65535)
 
 
+class DatabaseQueryData(_Payload):
+    statement: LongText
+    operation: ShortText
+    database: Text | None = None
+    error: Text | None = None
+
+
 PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.CONNECTION_OPENED: ConnectionOpenedData,
     EventType.CONNECTION_CLOSED: ConnectionClosedData,
@@ -219,6 +228,7 @@ PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.SERVICE_ENUMERATED: ServiceEnumeratedData,
     EventType.CLIENT_IDENTIFIED: ClientIdentifiedData,
     EventType.QUERY_RECEIVED: QueryReceivedData,
+    EventType.DATABASE_QUERY: DatabaseQueryData,
 }
 
 
