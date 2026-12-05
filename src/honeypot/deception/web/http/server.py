@@ -1,9 +1,11 @@
-"""HTTP/1.1 request handling for the HTTP honeypot.
+"""HTTP/1.1 request handling for the HTTP honeypot and other honeypots that speak HTTP.
 
-Parsing is delegated to h11, a strict and well-tested HTTP/1.1 state machine. Each
-request is recorded as a ``request.received`` event, classified by the detection
-rules, checked for credentials and uploads, and answered from the profile. Nothing
-in a request is ever executed, fetched or written to disk.
+Parsing is delegated to h11, a strict and well-tested HTTP/1.1 state machine.
+:class:`HTTPServer` runs the request loop and records each request as a
+``request.received`` event classified by the detection rules; subclasses answer the
+requests. :class:`HTTPConnectionHandler` checks requests for credentials and
+uploads and answers from the profile. Nothing in a request is ever executed,
+fetched or written to disk.
 """
 
 import base64
@@ -13,6 +15,7 @@ import http
 import re
 from dataclasses import dataclass
 from email.utils import formatdate
+from typing import Protocol
 from urllib.parse import unquote, urlsplit
 
 import h11
@@ -142,13 +145,51 @@ def wants_keep_alive(request: HTTPRequest) -> bool:
     return "close" not in {token.strip().lower() for token in connection.split(",")}
 
 
-class HTTPConnectionHandler:
-    def __init__(self, profile: Profile, settings: HTTPSettings) -> None:
-        self.profile = profile
-        self.settings = settings
+class HTTPLimits(Protocol):
+    """Limits on the requests an HTTP server accepts."""
+
+    @property
+    def max_header_bytes(self) -> int: ...
+
+    @property
+    def max_body_bytes(self) -> int: ...
+
+    @property
+    def body_preview_bytes(self) -> int: ...
+
+    @property
+    def max_requests_per_connection(self) -> int: ...
+
+    @property
+    def keep_alive(self) -> bool: ...
+
+
+class HTTPServer:
+    """The HTTP/1.1 request loop. Subclasses answer requests in :meth:`handle`."""
+
+    def __init__(self, limits: HTTPLimits) -> None:
+        self.limits = limits
+
+    async def handle(self, request: HTTPRequest, session: Session) -> Response:
+        """Record and answer one request."""
+        raise NotImplementedError
+
+    def error(self, status: int) -> Response:
+        """The response to a request that cannot be served."""
+        raise NotImplementedError
+
+    def response_headers(self, response: Response, *, keep_alive: bool) -> list[tuple[str, str]]:
+        headers = [
+            ("Date", formatdate(usegmt=True)),
+            ("Content-Type", response.content_type),
+            ("Content-Length", str(len(response.body))),
+            ("Connection", "keep-alive" if keep_alive else "close"),
+        ]
+        headers.extend(response.headers)
+        return headers
 
     async def __call__(self, connection: TCPConnection, session: Session) -> None:
-        conn = h11.Connection(h11.SERVER, max_incomplete_event_size=self.settings.max_header_bytes)
+        conn = h11.Connection(h11.SERVER, max_incomplete_event_size=self.limits.max_header_bytes)
         raw = _RawCapture()
         handled = 0
         while True:
@@ -156,7 +197,7 @@ class HTTPConnectionHandler:
                 event = await self._next_event(conn, connection, raw)
                 if not isinstance(event, h11.Request):
                     return
-                if request_head_size(event) > self.settings.max_header_bytes:
+                if request_head_size(event) > self.limits.max_header_bytes:
                     # h11 only bounds heads that arrive in pieces; a head delivered in
                     # one read is checked here.
                     raise h11.RemoteProtocolError("request head too large", error_status_hint=431)
@@ -166,12 +207,12 @@ class HTTPConnectionHandler:
                 await self._reject(conn, connection, session, exc, raw)
                 return
             keep_alive = (
-                self.settings.keep_alive
-                and handled < self.settings.max_requests_per_connection
+                self.limits.keep_alive
+                and handled < self.limits.max_requests_per_connection
                 and not request.body_truncated
                 and wants_keep_alive(request)
             )
-            response = self._process(request, session)
+            response = await self.handle(request, session)
             await self._send(
                 conn, connection, response, head=request.method == "HEAD", keep_alive=keep_alive
             )
@@ -208,7 +249,7 @@ class HTTPConnectionHandler:
                     h11.InformationalResponse(status_code=100, headers=[], reason=b"Continue")
                 )
             )
-        limit = self.settings.max_body_bytes
+        limit = self.limits.max_body_bytes
         body = bytearray()
         size = 0
         truncated = False
@@ -242,22 +283,19 @@ class HTTPConnectionHandler:
             absolute_form=absolute,
         )
 
-    def _process(self, request: HTTPRequest, session: Session) -> Response:
-        content_type_header = request.header("content-type") or ""
-        content_type = media_type(content_type_header)
-        parts: list[FormPart] = []
-        form_fields: list[tuple[str, str]] = []
-        if content_type == "application/x-www-form-urlencoded":
-            form_fields = parse_urlencoded(request.body)
-        elif content_type == "multipart/form-data":
-            boundary = content_type_parameter(content_type_header, "boundary")
-            parts = parse_multipart(request.body, boundary or "")
-            form_fields = [
-                (part.name or "", decode_bytes(part.data, 4096))
-                for part in parts
-                if part.filename is None
-            ]
+    def record_request(
+        self,
+        request: HTTPRequest,
+        session: Session,
+        *,
+        form_fields: tuple[tuple[str, str], ...] = (),
+    ) -> Event:
+        """Emit ``request.received`` and the findings and enumerations of the request.
 
+        ``form_fields`` are the fields of a multipart form, which the detection rules
+        read in addition to the raw body.
+        """
+        content_type = media_type(request.header("content-type") or "")
         tags = identify_tools(request.header("user-agent"))
         if request.absolute_form:
             tags.append("proxy-request")
@@ -275,8 +313,8 @@ class HTTPConnectionHandler:
                 "body_size": request.body_size,
                 "body_sha256": hashlib.sha256(request.body).hexdigest() if request.body else None,
                 "body_preview": (
-                    decode_bytes(request.body, self.settings.body_preview_bytes)
-                    if request.body and self.settings.body_preview_bytes
+                    decode_bytes(request.body, self.limits.body_preview_bytes)
+                    if request.body and self.limits.body_preview_bytes
                     else None
                 ),
                 "body_truncated": request.body_truncated,
@@ -292,10 +330,10 @@ class HTTPConnectionHandler:
             headers=request.headers,
             body=request.body,
             content_type=content_type,
-            form_fields=tuple(form_fields) if content_type == "multipart/form-data" else (),
+            form_fields=form_fields,
         )
         for finding in detect(view):
-            self._emit_finding(session, finding, received)
+            self.emit_finding(session, finding, received)
         for enumeration in detect_enumeration(request.path):
             session.emit(
                 EventType.SERVICE_ENUMERATED,
@@ -320,6 +358,112 @@ class HTTPConnectionHandler:
                     "related_event_id": str(received.event_id),
                 },
             )
+        return received
+
+    @staticmethod
+    def emit_finding(session: Session, finding: Finding, related: Event) -> None:
+        session.emit(
+            EventType.EXPLOIT_ATTEMPT,
+            {
+                "category": finding.category,
+                "rule_id": finding.rule_id,
+                "description": finding.description,
+                "confidence": finding.confidence,
+                "location": finding.location,
+                "evidence": finding.evidence,
+                "related_event_id": str(related.event_id),
+            },
+        )
+
+    async def _send(
+        self,
+        conn: h11.Connection,
+        connection: TCPConnection,
+        response: Response,
+        *,
+        head: bool,
+        keep_alive: bool,
+    ) -> None:
+        headers = self.response_headers(response, keep_alive=keep_alive)
+        try:
+            reason = http.HTTPStatus(response.status).phrase.encode("ascii")
+        except ValueError:
+            reason = b""
+        data = conn.send(h11.Response(status_code=response.status, headers=headers, reason=reason))
+        if not head and response.body:
+            data += conn.send(h11.Data(data=response.body))
+        data += conn.send(h11.EndOfMessage())
+        await connection.write(data)
+
+    async def _reject(
+        self,
+        conn: h11.Connection,
+        connection: TCPConnection,
+        session: Session,
+        error: h11.RemoteProtocolError,
+        raw: _RawCapture,
+    ) -> None:
+        session.emit(
+            EventType.PROTOCOL_VIOLATION,
+            {
+                "reason": "incomplete_request" if connection.at_eof else "malformed_request",
+                "detail": str(error),
+                "raw_preview": raw.preview(),
+            },
+        )
+        if connection.at_eof or conn.our_state not in (h11.IDLE, h11.SEND_RESPONSE):
+            return
+        await self._send(
+            conn,
+            connection,
+            self.error(error.error_status_hint),
+            head=False,
+            keep_alive=False,
+        )
+
+
+class HTTPConnectionHandler(HTTPServer):
+    """Answers requests from a profile, capturing logins and uploads."""
+
+    def __init__(self, profile: Profile, settings: HTTPSettings) -> None:
+        super().__init__(settings)
+        self.profile = profile
+        self.settings = settings
+
+    def error(self, status: int) -> Response:
+        return self.profile.error(status)
+
+    def response_headers(self, response: Response, *, keep_alive: bool) -> list[tuple[str, str]]:
+        headers: list[tuple[str, str]] = []
+        if self.profile.server:
+            headers.append(("Server", self.profile.server))
+        headers.extend(super().response_headers(response, keep_alive=keep_alive))
+        headers.extend(self.profile.headers)
+        return headers
+
+    async def handle(self, request: HTTPRequest, session: Session) -> Response:
+        return self._process(request, session)
+
+    def _process(self, request: HTTPRequest, session: Session) -> Response:
+        content_type_header = request.header("content-type") or ""
+        content_type = media_type(content_type_header)
+        parts: list[FormPart] = []
+        form_fields: list[tuple[str, str]] = []
+        if content_type == "application/x-www-form-urlencoded":
+            form_fields = parse_urlencoded(request.body)
+        elif content_type == "multipart/form-data":
+            boundary = content_type_parameter(content_type_header, "boundary")
+            parts = parse_multipart(request.body, boundary or "")
+            form_fields = [
+                (part.name or "", decode_bytes(part.data, 4096))
+                for part in parts
+                if part.filename is None
+            ]
+        received = self.record_request(
+            request,
+            session,
+            form_fields=tuple(form_fields) if content_type == "multipart/form-data" else (),
+        )
         self._capture_basic_auth(request, session)
         self._capture_uploads(request, parts, session, received)
         return self._respond(request, form_fields, session)
@@ -418,73 +562,4 @@ class HTTPConnectionHandler:
                 },
             )
             for finding in classify_upload(filename, data, "body"):
-                self._emit_finding(session, finding, received)
-
-    @staticmethod
-    def _emit_finding(session: Session, finding: Finding, related: Event) -> None:
-        session.emit(
-            EventType.EXPLOIT_ATTEMPT,
-            {
-                "category": finding.category,
-                "rule_id": finding.rule_id,
-                "description": finding.description,
-                "confidence": finding.confidence,
-                "location": finding.location,
-                "evidence": finding.evidence,
-                "related_event_id": str(related.event_id),
-            },
-        )
-
-    async def _send(
-        self,
-        conn: h11.Connection,
-        connection: TCPConnection,
-        response: Response,
-        *,
-        head: bool,
-        keep_alive: bool,
-    ) -> None:
-        headers: list[tuple[str, str]] = []
-        if self.profile.server:
-            headers.append(("Server", self.profile.server))
-        headers.append(("Date", formatdate(usegmt=True)))
-        headers.append(("Content-Type", response.content_type))
-        headers.append(("Content-Length", str(len(response.body))))
-        headers.append(("Connection", "keep-alive" if keep_alive else "close"))
-        headers.extend(response.headers)
-        headers.extend(self.profile.headers)
-        try:
-            reason = http.HTTPStatus(response.status).phrase.encode("ascii")
-        except ValueError:
-            reason = b""
-        data = conn.send(h11.Response(status_code=response.status, headers=headers, reason=reason))
-        if not head and response.body:
-            data += conn.send(h11.Data(data=response.body))
-        data += conn.send(h11.EndOfMessage())
-        await connection.write(data)
-
-    async def _reject(
-        self,
-        conn: h11.Connection,
-        connection: TCPConnection,
-        session: Session,
-        error: h11.RemoteProtocolError,
-        raw: _RawCapture,
-    ) -> None:
-        session.emit(
-            EventType.PROTOCOL_VIOLATION,
-            {
-                "reason": "incomplete_request" if connection.at_eof else "malformed_request",
-                "detail": str(error),
-                "raw_preview": raw.preview(),
-            },
-        )
-        if connection.at_eof or conn.our_state not in (h11.IDLE, h11.SEND_RESPONSE):
-            return
-        await self._send(
-            conn,
-            connection,
-            self.profile.error(error.error_status_hint),
-            head=False,
-            keep_alive=False,
-        )
+                self.emit_finding(session, finding, received)
