@@ -1,4 +1,4 @@
-"""Login policy shared by the remote access honeypots.
+"""Login policy shared by the honeypots that accept logins.
 
 A policy is an ordered list of credential rules. The first rule that matches a
 username and password decides whether the login is accepted. When no rule
@@ -9,6 +9,8 @@ honeypot only records credentials.
 from pydantic import Field
 
 from honeypot.config.models import StrictModel
+from honeypot.sessions.manager import Session
+from honeypot.telemetry.events import EventType
 
 WILDCARD = "*"
 
@@ -41,3 +43,24 @@ def is_allowed(rules: tuple[CredentialRule, ...], username: str, password: str) 
 def accepts_logins(rules: tuple[CredentialRule, ...]) -> bool:
     """Return whether any login can succeed under the rules."""
     return any(rule.allow for rule in rules)
+
+
+def record_login(
+    session: Session,
+    *,
+    method: str,
+    username: str,
+    password: str | None = None,
+    key_fingerprint: str | None = None,
+    target: str | None = None,
+    allowed: bool,
+) -> None:
+    """Emit ``authentication.attempt`` and, for an accepted login, ``authentication.success``."""
+    data: dict[str, object] = {"method": method, "username": username, "password": password}
+    if target is not None:
+        data["target"] = target
+    if key_fingerprint is not None:
+        data["key_fingerprint"] = key_fingerprint
+    session.emit(EventType.AUTHENTICATION_ATTEMPT, data)
+    if allowed:
+        session.emit(EventType.AUTHENTICATION_SUCCESS, {"method": method, "username": username})
