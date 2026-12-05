@@ -50,6 +50,12 @@ def summarize(event: Event) -> str:
                 f"{data['name']} {data['query_class']} {data['query_type']} "
                 f"rcode={data['response_code']}"
             )
+        case EventType.DATABASE_QUERY:
+            text = data["statement"]
+            if data.get("database") is not None:
+                text = f"[{data['database']}] {text}"
+            if data.get("error") is not None:
+                text += f" -> error: {data['error']}"
         case _:
             text = ""
     return escape_control(truncate(text, _SUMMARY_LIMIT))
