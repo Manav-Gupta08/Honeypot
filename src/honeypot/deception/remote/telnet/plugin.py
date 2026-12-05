@@ -3,8 +3,8 @@
 import asyncio
 
 from honeypot.common.errors import PluginError
-from honeypot.deception.auth import is_allowed
-from honeypot.deception.remote.common import open_shell, record_login, to_terminal
+from honeypot.deception.auth import is_allowed, record_login
+from honeypot.deception.remote.common import open_shell, to_terminal
 from honeypot.deception.remote.telnet.settings import TelnetSettings
 from honeypot.deception.remote.telnet.terminal import LineEnd, TelnetTerminal
 from honeypot.deception.system import SystemProfile

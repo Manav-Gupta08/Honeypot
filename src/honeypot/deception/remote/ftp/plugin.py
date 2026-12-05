@@ -11,8 +11,8 @@ import time
 from collections.abc import Awaitable, Callable
 
 from honeypot.common.errors import PluginError
-from honeypot.deception.auth import is_allowed
-from honeypot.deception.remote.common import open_shell, record_login
+from honeypot.deception.auth import is_allowed, record_login
+from honeypot.deception.remote.common import open_shell
 from honeypot.deception.remote.ftp.data import DATA_READ_SIZE, DataChannel, PassiveListener
 from honeypot.deception.remote.ftp.settings import FTPSettings
 from honeypot.deception.system import FilesystemError, Node, SystemProfile, VirtualFilesystem

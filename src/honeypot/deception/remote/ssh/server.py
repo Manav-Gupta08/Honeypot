@@ -14,8 +14,8 @@ import re
 import shlex
 from typing import Any
 
-from honeypot.deception.auth import is_allowed
-from honeypot.deception.remote.common import open_shell, record_login
+from honeypot.deception.auth import is_allowed, record_login
+from honeypot.deception.remote.common import open_shell
 from honeypot.deception.remote.ssh._compat import asyncssh
 from honeypot.deception.remote.ssh.settings import SSHSettings
 from honeypot.deception.shell import Shell

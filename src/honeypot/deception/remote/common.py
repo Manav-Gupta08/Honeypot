@@ -66,24 +66,6 @@ class LoginSettings(StrictModel):
         return InteractionLevel.SYSTEM if self.accepts_logins else InteractionLevel.APPLICATION
 
 
-def record_login(
-    session: Session,
-    *,
-    method: str,
-    username: str,
-    password: str | None = None,
-    key_fingerprint: str | None = None,
-    allowed: bool,
-) -> None:
-    """Emit ``authentication.attempt`` and, for an accepted login, ``authentication.success``."""
-    data: dict[str, object] = {"method": method, "username": username, "password": password}
-    if key_fingerprint is not None:
-        data["key_fingerprint"] = key_fingerprint
-    session.emit(EventType.AUTHENTICATION_ATTEMPT, data)
-    if allowed:
-        session.emit(EventType.AUTHENTICATION_SUCCESS, {"method": method, "username": username})
-
-
 def open_shell(
     profile: SystemProfile,
     settings: SystemSettings,
