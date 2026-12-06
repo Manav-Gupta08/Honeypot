@@ -61,6 +61,11 @@ or any host directory other than configuration into the container.
 | 23/tcp | Telnet | 2323 |
 | 53/udp, 53/tcp | DNS | 5053 |
 | 80/tcp | HTTP | 8080 |
+| 3306/tcp | MySQL | 3306 |
+| 5432/tcp | PostgreSQL | 5432 |
+| 6379/tcp | Redis | 6379 |
+| 9200/tcp | Elasticsearch | 9200 |
+| 27017/tcp | MongoDB | 27017 |
 | 30000-30009/tcp | FTP passive data | 30000-30009 |
 
 Before starting the container:
@@ -74,9 +79,16 @@ Before starting the container:
   host's, so set `passive_address` in the FTP settings to the address clients
   connect to. Without it, logins and commands are recorded but transfers fail.
 
-The SSH host keys are written to `/var/lib/honeypot/ssh-keys` in the volume, so
-they stay the same across restarts and image upgrades. A honeypot whose host key
-changes at every restart is easy to recognise.
+The SSH host keys are written to `/var/lib/honeypot/ssh-keys` in the volume, and
+the TLS certificates of MySQL and PostgreSQL to `/var/lib/honeypot/tls`, so they stay
+the same across restarts and image upgrades. A honeypot whose host key or
+certificate changes at every restart is easy to recognise.
+
+The database honeypots keep their decoy data in memory, with a copy per source
+address. What sources add is bounded by `max_tracked_sources` times
+`storage_quota_bytes`: at most 32 MiB per database honeypot with the defaults, which
+fits the container's memory limit with all five running. Lower `max_tracked_sources`
+or `storage_quota_bytes` on smaller hosts.
 
 Drop the entries of services you do not want to run from both `ports` and the
 configuration.
