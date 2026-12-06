@@ -49,6 +49,19 @@
 : Relative TLS paths are resolved against the configuration file's directory, not
   the current directory.
 
+**`invalid column definition near ...` or `table db.name: ...` in `databases`**
+
+: A decoy table of the MySQL or PostgreSQL honeypot could not be parsed. Column
+  definitions are written as `CREATE TABLE` writes them in that server's dialect,
+  for example `int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY` for MySQL and
+  `serial PRIMARY KEY` for PostgreSQL. Each row needs one value per column.
+
+**`cannot load the certificate in DIR` or `cannot read key PATH`**
+
+: The `key_directory` of the MySQL or PostgreSQL honeypot holds files the honeypot
+  cannot read or did not write. Remove them to have new ones generated, or make the
+  directory readable by the honeypot's user.
+
 ## Running
 
 **Connections are closed immediately**
@@ -96,6 +109,35 @@
 : Passive data connections cannot reach the sensor. Publish the `passive_ports`
   range as well as the control port, and set `passive_address` to the address
   clients connect to when the sensor is behind NAT or in a container.
+
+**The MySQL client refuses to log in with `mysql_clear_password`**
+
+: Clients send clear-text passwords only when told to, for example with
+  `--enable-cleartext-plugin`. Clients and bots that do not are refused. Use
+  `mysql_native_password` to let every client log in, at the cost of recording
+  only the passwords that are among the ones checked.
+
+**Database logins are recorded with a null password**
+
+: MySQL's native authentication, PostgreSQL's `md5` and `scram-sha-256`, and
+  MongoDB's SCRAM never send the password. It is recorded only when it is among
+  the passwords the honeypot checks. See
+  [database logins](events.md#database-logins). Use `auth_method: password` for
+  PostgreSQL or `auth_plugin: mysql_clear_password` for MySQL to record every
+  password.
+
+**MongoDB or PostgreSQL SCRAM logins fail although a rule allows any password**
+
+: SCRAM requires the server to prove it knows the password. For PostgreSQL, a rule
+  with `*` as its password therefore only lets in passwords that are among the ones
+  checked; for MongoDB, such a rule defines no user at all. Add rules with exact
+  passwords for the users that should get in.
+
+**Changes an attacker made to the decoy data are gone**
+
+: Decoy data lives in memory, so a restart resets it. When more source addresses
+  than `max_tracked_sources` connect, the least recently seen one is forgotten and
+  starts again from the configured data.
 
 **An SSH session closes in the middle of an `scp` upload**
 
