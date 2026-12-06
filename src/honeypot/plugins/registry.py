@@ -44,6 +44,11 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "honeypot.deception.remote.ssh.plugin:SSHHoneypot",
     "honeypot.deception.remote.telnet.plugin:TelnetHoneypot",
     "honeypot.deception.infrastructure.dns.plugin:DNSHoneypot",
+    "honeypot.deception.database.elasticsearch.plugin:ElasticsearchHoneypot",
+    "honeypot.deception.database.mongodb.plugin:MongoDBHoneypot",
+    "honeypot.deception.database.mysql.plugin:MySQLHoneypot",
+    "honeypot.deception.database.postgresql.plugin:PostgreSQLHoneypot",
+    "honeypot.deception.database.redis.plugin:RedisHoneypot",
 )
 
 _PLUGIN_ID = re.compile(PLUGIN_ID_PATTERN)
