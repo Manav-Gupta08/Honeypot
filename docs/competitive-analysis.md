@@ -140,9 +140,9 @@ No code from these projects is used in Honeypot.
 
 | Capability | Cowrie | Dionaea | Conpot | OpenCanary | Heralding | T-Pot | Honeypot today | Honeypot target |
 |---|---|---|---|---|---|---|---|---|
-| SSH and Telnet | Strong | No | No | Basic | Credentials | Via Cowrie | No | Phase 3 |
+| SSH and Telnet | Strong | No | No | Basic | Credentials | Via Cowrie | Credentials, simulated shell | Isolated real systems (phase 13) |
 | Web | No | Basic | Basic | Basic | Credentials | Via components | Profiles, credentials, attack classification | Broader profiles |
-| Databases | No | Selected | No | Selected | Credentials | Via components | No | Phase 4 |
+| Databases | No | Selected | No | Selected | Credentials | Via components | MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch with per-source data and attack detection | More engines |
 | Industrial | No | No | Strong | No | No | Via Conpot | No | Phase 7 |
 | Malware capture | Downloads | Strong | No | No | No | Via components | Upload hashes only | Phase 9 |
 | Common event schema | Own | Own | Own | Own | Own | Normalised in the pipeline | Yes | Yes |
