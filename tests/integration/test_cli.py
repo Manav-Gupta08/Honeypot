@@ -64,8 +64,20 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].split() == ["ID", "VERSION", "CATEGORY", "PROTOCOLS", "LEVELS", "NAME"]
     rows = {line.split()[0]: line for line in lines[1:]}
-    assert sorted(rows) == ["dns", "ftp", "http", "ssh", "telnet"]
+    assert sorted(rows) == [
+        "dns",
+        "elasticsearch",
+        "ftp",
+        "http",
+        "mongodb",
+        "mysql",
+        "postgresql",
+        "redis",
+        "ssh",
+        "telnet",
+    ]
     assert "http/tcp:8080" in rows["http"]
+    assert "postgresql/tcp:5432" in rows["postgresql"]
     assert "dns/udp:5053, dns/tcp:5053" in rows["dns"]
 
 
@@ -156,7 +168,7 @@ def test_events_list_filters(database: Path, capsys: pytest.CaptureFixture[str])
     assert [record["type"] for record in records] == ["session.started", "request.received"]
     record = records[1]
     assert record["source"]["ip"] == "198.51.100.7"
-    assert record["schema_version"] == "1.1"
+    assert record["schema_version"] == "1.2"
 
 
 def test_events_list_reads_database_from_config(
