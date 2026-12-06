@@ -46,12 +46,15 @@ These properties are enforced in code and covered by automated tests.
   DOCTYPE or entities are rejected. The simulated shell of SSH, Telnet and FTP is a
   parser and a set of Python functions working on an in-memory filesystem: it never
   starts a process or touches a real file, and arithmetic, globbing and text tools
-  are written so that no input makes them slow.
+  are written so that no input makes them slow. The database honeypots keep their
+  data in memory: `COPY ... PROGRAM`, user-defined functions, Redis modules and Lua
+  scripts, MongoDB and Elasticsearch scripts are recorded and never run, and their
+  file functions work on files that exist only in memory.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
   `wget`, `curl` and the other network commands of the simulated shell only pretend.
-  FTP active mode and SSH port forwarding are refused, and the DNS honeypot never
-  forwards a query. Plugins must declare outbound network needs in their metadata,
+  FTP active mode and SSH port forwarding are refused, the DNS honeypot never
+  forwards a query, and Redis replication and `MIGRATE` connect to nothing. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
 - **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
   and name, and an HTTP request keeps a bounded preview of its body. File content is
@@ -67,7 +70,10 @@ These properties are enforced in code and covered by automated tests.
   - bytes per session.
 
   HTTP enforces header, body and request-count limits. The shell bounds line length,
-  output, commands per line and nesting. The set of tracked sources is
+  output, commands per line and nesting. The database honeypots bound message and
+  argument sizes, nesting depth, the rows a query may examine and `SLEEP()`; each
+  source address may add only `storage_quota_bytes` of data, and only
+  `max_tracked_sources` sources are remembered. The set of tracked sources is
   bounded and fails closed when full. The event queue is bounded: when it is full,
   events are dropped and counted, and the services keep working.
 - **No reflection amplification.** UDP replies are capped at a configurable multiple
@@ -107,7 +113,7 @@ The code cannot enforce everything. When deploying:
    someone. Restrict access, define a retention period and comply with applicable
    law.
 6. **Use real certificates carefully.** Never reuse a production private key for a
-   decoy TLS listener or SSH host key.
+   decoy TLS listener, database certificate or SSH host key.
 7. **Keep SSH host keys private.** Store `host_key_directory` outside anything a decoy
    service can reach, and keep the real SSH server on another port restricted to
    trusted addresses.
