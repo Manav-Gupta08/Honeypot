@@ -26,8 +26,8 @@ protocol-aware behaviour and pass protocol and integration tests.
 | 1 | Core engine, configuration, plugin interface, event schema | Done |
 | 2 | Networking framework, connection manager, HTTP honeypot | Done |
 | 3 | SSH, Telnet, FTP and DNS | Done |
-| 4 | Database honeypots | Next |
-| 5 | Email, file-sharing and remote-management services | Planned |
+| 4 | Database honeypots | Done |
+| 5 | Email, file-sharing and remote-management services | Next |
 | 6 | IoT and messaging protocols | Planned |
 | 7 | Industrial control systems | Planned |
 | 8 | Cloud and infrastructure deception | Planned |
@@ -86,9 +86,27 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] More HTTP profiles: an admin panel, a router login page and an API gateway
 - [x] Event schema 1.1: client identification and DNS query events
 
+### Phase 4: database honeypots
+
+- [x] Per-source decoy data with storage quotas and bounded source tracking
+- [x] SQL lexer, parser and engine shared by the MySQL and PostgreSQL dialects
+- [x] MySQL 5.7: handshake, TLS, native and clear-text authentication, text and
+      binary protocols, `information_schema` and `mysql` tables
+- [x] PostgreSQL 13: startup, TLS, password, `md5` and SCRAM authentication, simple
+      and extended query protocols, `COPY`, `pg_catalog` for `psql`
+- [x] Redis 5.0: RESP and inline requests, strings, lists, hashes and sets, server
+      commands
+- [x] MongoDB 6.0: `OP_MSG` and `OP_QUERY`, SCRAM authentication, CRUD, aggregation
+      and administration commands
+- [x] Elasticsearch 7.17: REST API for indices, documents, search, aggregations and
+      the cluster, with optional HTTP Basic authentication
+- [x] Detection of file access, command execution, rogue replication, module, UDF
+      and script loading, configuration changes, account changes and ransom notes
+- [x] Enumeration of schemas, users, keys, indices and server information
+- [x] Event schema 1.2: database query events
+
 ### Later phases
 
-- [ ] Phase 4: MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch decoys
 - [ ] Phase 5: SMTP, IMAP and POP3; SMB; RDP and VNC authentication capture
 - [ ] Phase 6: MQTT, CoAP, UPnP; device web interfaces
 - [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
