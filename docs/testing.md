@@ -38,6 +38,15 @@ Pure logic, without sockets:
 - the DNS message codec, compression pointers, zones, wildcards and CNAME chains,
 - the Telnet terminal and the bridge that runs asyncssh over a listener's
   connection,
+- the shared database helpers: quotas, per-source state, glob and regular
+  expression matching, candidate passwords, ransom note detection, framed reading,
+  SCRAM and the MySQL handshake and password hashing,
+- the SQL lexer, parser, engine and classification, run through the MySQL and
+  PostgreSQL dialects, and PostgreSQL's message codec, types and `COPY ... PROGRAM`
+  shell,
+- RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
+  and updates, and Elasticsearch's indices, queries, sorting, source filtering and
+  aggregations,
 - that the shipped configuration files are valid.
 
 ### Integration tests (`tests/integration`)
@@ -65,6 +74,11 @@ Real sockets on loopback:
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
+- **Database honeypots** with the real client libraries: PyMySQL for MySQL, psycopg
+  for PostgreSQL, redis-py for Redis, PyMongo for MongoDB and plain HTTP for
+  Elasticsearch. They cover logins and their recording, queries and per-source
+  data, created accounts, file, command and module attacks, ransom notes, prepared
+  statements, transactions, `COPY`, TLS and clients speaking the wrong protocol.
 - **Command line:** every command, its output and its exit codes.
 
 ### Security tests (`tests/security`)
