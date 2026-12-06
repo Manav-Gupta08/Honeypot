@@ -184,3 +184,99 @@ honeypots:
             - {name: mail, type: A, value: 192.0.2.25}
             - {name: ns1, type: A, value: 192.0.2.53}
             - {name: "*.dev", type: A, value: 192.0.2.80}
+
+  # Database decoys. Each source address gets its own copy of the decoy data, so
+  # what one attacker changes, deletes or ransoms is not seen by the others. Every
+  # login, query, command and attempted change of configuration is recorded.
+
+  # Redis without a password, as the servers that bots look for run.
+  - plugin: redis
+    name: redis
+    listen:
+      - host: 127.0.0.1
+        port: 6379
+    settings:
+      version: 5.0.7
+      # With credential rules, clients must AUTH before anything else. AUTH sends
+      # only a password, which the rules match as the user "default".
+      # credentials:
+      #   - {username: default, password: "*", allow: true}
+      # String keys of database 0 that every source address starts with. Defaults
+      # to a few sessions and settings of a web application.
+      # keys:
+      #   session:7f3a9c: '{"user": "admin", "role": "superuser"}'
+      #   config:smtp_password: S3cure!Mail
+      storage_quota_bytes: 262144    # what one source address may add
+      max_tracked_sources: 128       # sources whose changes are remembered
+
+  # MySQL 5.7. By default root gets in with any password but an empty one.
+  - plugin: mysql
+    name: mysql
+    listen:
+      - host: 127.0.0.1
+        port: 3306
+    settings:
+      version: 5.7.44
+      hostname: db01
+      credentials:
+        - {username: root, password: "", allow: false}
+        - {username: root, password: "*", allow: true}
+      # mysql_native_password never sends the password: it is recorded when it is
+      # one of the passwords checked. mysql_clear_password records every password
+      # but only clients that enabled it will send one.
+      auth_plugin: mysql_native_password
+      tls: true
+      # Keep the certificate between restarts.
+      key_directory: ../var/tls
+      # Decoy tables: column definitions as CREATE TABLE writes them, then rows.
+      # Defaults to a small "shop" database.
+      # databases:
+      #   crm:
+      #     contacts:
+      #       columns:
+      #         id: int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY
+      #         email: varchar(255) NOT NULL
+      #       rows:
+      #         - [1, alice@example.com]
+
+  # PostgreSQL 13. By default postgres gets in with any password but an empty one.
+  - plugin: postgresql
+    name: postgresql
+    listen:
+      - host: 127.0.0.1
+        port: 5432
+    settings:
+      server_version: 13.13 (Debian 13.13-1.pgdg110+1)
+      # password records every password; md5 and scram-sha-256 only those that
+      # are among the passwords checked.
+      auth_method: password
+      tls: true
+      key_directory: ../var/tls
+
+  # MongoDB 6.0 without access control, as the servers ransom bots look for.
+  - plugin: mongodb
+    name: mongodb
+    listen:
+      - host: 127.0.0.1
+        port: 27017
+    settings:
+      version: 6.0.13
+      # Refuse commands until a client logs in with SCRAM.
+      require_auth: false
+      # SCRAM proves the password without sending it, so only rules with an exact
+      # password define users that can log in.
+      # credentials:
+      #   - {username: admin, password: s3cret, allow: true}
+
+  # Elasticsearch 7 without security, with a few decoy indices.
+  - plugin: elasticsearch
+    name: elasticsearch
+    listen:
+      - host: 127.0.0.1
+        port: 9200
+    settings:
+      version: 7.17.15
+      cluster_name: elasticsearch
+      # Any allow rule turns security on: requests then need HTTP basic auth.
+      # credentials:
+      #   - {username: elastic, password: "*", allow: true}
