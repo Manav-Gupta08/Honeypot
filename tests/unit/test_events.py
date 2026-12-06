@@ -133,9 +133,10 @@ def test_source_network_classification_is_idempotent() -> None:
     assert classify_source_network(once).tags == ("source:loopback",)
 
 
-def test_schema_version_1_0_records_are_still_accepted() -> None:
-    assert SCHEMA_VERSION == "1.1"
+def test_older_schema_versions_are_still_accepted() -> None:
+    assert SCHEMA_VERSION == "1.2"
     assert make_event(schema_version="1.0").schema_version == "1.0"
+    assert make_event(schema_version="1.1").schema_version == "1.1"
     with pytest.raises(ValidationError):
         make_event(schema_version="2.0")
 
@@ -193,3 +194,31 @@ def test_console_summaries_of_new_event_types() -> None:
         EventType.COMMAND_EXECUTED, data={"command": "hunter2", "prompt": "New password:"}
     )
     assert summarize(answer) == "hunter2 (answer to 'New password:')"
+
+
+def test_database_query_event() -> None:
+    query = make_event(
+        EventType.DATABASE_QUERY,
+        data={"statement": "DROP DATABASE shop", "operation": "DROP DATABASE"},
+    )
+    assert query.data == {
+        "statement": "DROP DATABASE shop",
+        "operation": "DROP DATABASE",
+        "database": None,
+        "error": None,
+    }
+    assert summarize(query) == "DROP DATABASE shop"
+    failed = make_event(
+        EventType.DATABASE_QUERY,
+        data={
+            "statement": "SELECT * FROM missing",
+            "operation": "SELECT",
+            "database": "shop",
+            "error": "Table 'shop.missing' doesn't exist",
+        },
+    )
+    assert summarize(failed) == (
+        "[shop] SELECT * FROM missing -> error: Table 'shop.missing' doesn't exist"
+    )
+    with pytest.raises(ValidationError, match="operation"):
+        make_event(EventType.DATABASE_QUERY, data={"statement": "PING"})
