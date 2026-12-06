@@ -15,7 +15,9 @@ $ uv sync
 ```
 
 `uv sync` creates `.venv` with the package installed in editable mode, plus the
-development tools: pytest, pytest-asyncio, trustme, ruff, mypy and type stubs. If you
+development tools: pytest, pytest-asyncio, trustme, ruff, mypy and type stubs, and
+the database client libraries the integration tests drive the database honeypots
+with: PyMySQL, psycopg, redis-py and PyMongo. If you
 need a specific interpreter, uv can install it: `uv sync --python 3.11`.
 
 ## Everyday commands
@@ -42,11 +44,22 @@ src/honeypot/
   telemetry/       event schema, pipeline, enrichers, sinks
   storage/         SQLite schema and access
   sessions/        session manager
-  network/         TCP/UDP listeners, limits, TLS
+  network/         TCP/UDP listeners, limits, TLS, framed streams
   plugins/         plugin contract, NetworkHoneypot, registry
   core/            engine, health, logging setup
+  deception/auth.py  credential rules and login recording
   deception/web/   detection rules, form parsing
     http/          HTTP honeypot plugin, server, profiles
+  deception/system/, deception/shell/
+                   simulated filesystem and shell
+  deception/remote/  SSH, Telnet and FTP honeypots
+  deception/infrastructure/
+                   DNS honeypot
+  deception/database/
+                   shared state, quotas, SCRAM and TLS certificates
+    sql/           SQL lexer, parser, engine and classification
+    mysql/, postgresql/, redis/, mongodb/, elasticsearch/
+                   database honeypot plugins
   cli.py           command-line interface
 tests/
   unit/            pure logic, no sockets
@@ -67,7 +80,8 @@ Runtime dependencies are deliberately few:
 | pydantic | Validation of configuration, plugin settings and events with clear error messages |
 | PyYAML | Configuration and profile files (safe loader only) |
 | h11 | Strict HTTP/1.1 parsing without I/O, so the honeypot controls every response byte |
-| asyncssh | The SSH protocol: key exchange, encryption and authentication. It brings in `cryptography`. |
+| asyncssh | The SSH protocol: key exchange, encryption and authentication. |
+| cryptography | TLS certificates generated for the MySQL and PostgreSQL honeypots. asyncssh depends on it as well. |
 
 Everything else comes from the standard library: asyncio, ssl, sqlite3,
 xml.etree.ElementTree (after DOCTYPE and entity declarations are rejected), and
