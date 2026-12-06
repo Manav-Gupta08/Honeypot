@@ -9,7 +9,8 @@ limiting, sessions, health reporting and event delivery. Adding a service theref
 means writing protocol behaviour, not infrastructure.
 
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
-> SSH, Telnet, FTP and DNS are implemented and tested. Further protocols, analytics,
+> SSH, Telnet, FTP, DNS, MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are
+> implemented and tested. Further protocols, analytics,
 > a dashboard and distributed deployment are planned; see the
 > [roadmap](docs/roadmap.md). Only features described as implemented below exist.
 
@@ -24,7 +25,7 @@ means writing protocol behaviour, not infrastructure.
   used for amplification. TLS is supported on TCP.
 - **Sessions.** Every interaction belongs to a session with a stable id, and every
   event carries the session's context.
-- **Event pipeline.** A versioned, validated event schema with 15 event types. Events
+- **Event pipeline.** A versioned, validated event schema with 16 event types. Events
   go through a non-blocking bounded queue with de-duplication, enrichment, batching
   and retries. They are delivered to console, JSON Lines and SQLite sinks.
 - **HTTP honeypot** (interaction levels 1 and 2):
@@ -48,6 +49,24 @@ means writing protocol behaviour, not infrastructure.
 - **DNS honeypot** (level 2): an authoritative-only server over UDP and TCP that
   records queries and recognises zone transfers, fingerprinting and open resolver
   probes. It never recurses, and its UDP replies are bounded against amplification.
+- **Database honeypots** (level 2), each speaking its own wire protocol well enough
+  for the real clients and attack tools:
+  - **MySQL** (5.7) and **PostgreSQL** (13) share an SQL engine over decoy tables.
+    They answer the `information_schema`, `mysql` and `pg_catalog` queries that
+    clients and tools send, support TLS and prepared statements, and work with the
+    `psql` describe commands.
+  - **Redis** (5.0) keeps strings, lists, hashes and sets.
+  - **MongoDB** (6.0) answers `OP_MSG` and legacy queries, with the query, update
+    and aggregation operators most tools use.
+  - **Elasticsearch** (7.17) serves the REST API for indices, documents, search and
+    the cluster.
+
+  They record logins, every statement or command, administrative operations,
+  configuration changes and enumeration. They recognise the usual attacks: file
+  reads and writes through the database, command execution, rogue replication,
+  module and UDF loading, server-side scripts and ransom notes. Each source address
+  gets its own copy of the decoy data, so what one attacker deletes the others still
+  see.
 - **Simulated Linux system** shared by SSH, Telnet and FTP: an in-memory filesystem
   per session and a bash-like shell with over 100 commands written in Python. Every
   command line is recorded and tagged by intent, such as download, persistence or
@@ -58,7 +77,9 @@ means writing protocol behaviour, not infrastructure.
 
 Nothing an attacker sends is executed, fetched, resolved or stored as a file. Uploads
 are recorded as a hash and a short preview. Files sent over SSH or FTP are kept in
-the session's in-memory filesystem until the connection ends, never on disk.
+the session's in-memory filesystem until the connection ends, never on disk. The
+database honeypots keep their data in memory: scripts, programs and libraries they
+are asked to run are recorded and never run.
 
 ## Quick start
 
@@ -127,6 +148,11 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [Telnet honeypot](docs/protocols/telnet.md) | Login capture and terminal handling |
 | [FTP honeypot](docs/protocols/ftp.md) | Logins, transfers and attack detection |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
+| [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
+| [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
+| [Redis honeypot](docs/protocols/redis.md) | Commands, replication and module attacks |
+| [MongoDB honeypot](docs/protocols/mongodb.md) | Commands, SCRAM logins and ransom detection |
+| [Elasticsearch honeypot](docs/protocols/elasticsearch.md) | REST API, scripts and snapshot attacks |
 | [Simulated system](docs/simulated-system.md) | The filesystem, shell and system profiles behind SSH, Telnet and FTP |
 | [Events](docs/events.md) | The event schema and storage format |
 | [Plugin development](docs/plugins.md) | Writing a new honeypot plugin |
