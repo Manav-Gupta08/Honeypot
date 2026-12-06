@@ -210,6 +210,8 @@ Prefer the most specific type:
 | `authentication.success` | A login the decoy accepts |
 | `command.executed` | Commands or protocol verbs |
 | `request.received` | Structured application requests |
+| `database.query` | Statements and commands sent to a database |
+| `client.identified` | Software a client announces about itself |
 | `file.uploaded`, `file.downloaded` | File transfers, with the SHA-256 hash |
 | `protocol.violation` | Input that breaks the protocol |
 | `exploit.attempt` | Matched attack signatures, with evidence |
@@ -217,6 +219,18 @@ Prefer the most specific type:
 
 The session and listener emit the session and connection lifecycle events. Do not
 emit them yourself.
+
+## Shared building blocks
+
+Plugins in this repository share helpers that third-party plugins may use as well:
+
+| Module | Provides |
+|---|---|
+| `honeypot.deception.auth` | `CredentialRule` and `is_allowed` for login policies, and `record_login`, which emits `authentication.attempt` and, for an accepted login, `authentication.success`. |
+| `honeypot.network.stream` | `StreamBuffer`, which reads framed messages from a connection, and `TLSStream`, which starts TLS on a connection that is already open, as PostgreSQL's `SSLRequest` and MySQL's `SSL` capability do. Limits and timeouts keep applying to the raw connection. |
+| `honeypot.deception.web.http.server` | `HTTPServer`, the request loop of the HTTP honeypot. A subclass answers parsed requests in `handle()`; parsing, limits, keep-alive and `request.received` events are done for it. The Elasticsearch honeypot is built on it. |
+| `honeypot.deception.database.common` | For decoys that keep data: `SourceStates`, which keeps per-source state for a bounded number of sources, `Quota`, which bounds what one source may add, `record_query` and `record_client`, and `candidate_passwords` and `login_allowed` for protocols that hash passwords on the client. |
+| `honeypot.deception.database.keys` | `server_tls_context`, which generates a certificate, or loads one kept in a directory, for a TLS server context. |
 
 ## Security requirements for plugins
 
