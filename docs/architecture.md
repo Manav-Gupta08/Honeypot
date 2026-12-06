@@ -45,10 +45,12 @@ complexity, failure modes and debugging cost before there is a need for them.
                          |                   |
           +--------------v------+   +--------v-----------------------------+
           | Plugin registry     |   | Plugin instances (deception/)        |
-          | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, DNS         |
-          | discovery,          |   |  built on NetworkHoneypot            |
-          | validation, order   |   +--------+-----------------------------+
-          +---------------------+            | PluginContext (restricted)
+          | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, DNS,        |
+          | discovery,          |   |  MySQL, PostgreSQL, Redis, MongoDB,  |
+          | validation, order   |   |  Elasticsearch                       |
+          +---------------------+   |  built on NetworkHoneypot            |
+                                    +--------+-----------------------------+
+                                             | PluginContext (restricted)
                                              v
                      +----------------------------------------------+
   attacker  <------> |  Connection manager (network/)               |
@@ -81,14 +83,16 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.telemetry` | Event schema, enrichment, pipeline and sinks |
 | `honeypot.storage` | SQLite schema, migrations, writer and read-only reader |
 | `honeypot.sessions` | Session lifecycle and event emission |
-| `honeypot.network` | TCP and UDP listeners, admission control, TLS, and the bridge that runs asyncio protocol libraries over a listener's connections |
+| `honeypot.network` | TCP and UDP listeners, admission control, TLS, framed reading and TLS started mid-connection, and the bridge that runs asyncio protocol libraries over a listener's connections |
 | `honeypot.plugins` | Plugin contract, `NetworkHoneypot` base class, registry |
 | `honeypot.core` | Engine, health reporting, logging setup |
-| `honeypot.deception.web` | Web attack detection, form parsing, the HTTP honeypot |
+| `honeypot.deception.web` | Web attack detection, form parsing, the HTTP request loop and the HTTP honeypot |
 | `honeypot.deception.system` | System profiles and the in-memory filesystem |
 | `honeypot.deception.shell` | Shell parser, interpreter and commands of the simulated system |
-| `honeypot.deception.remote` | SSH, Telnet and FTP honeypots, and the login and credential rules they share |
+| `honeypot.deception.auth` | Credential rules and login recording, shared by every honeypot that accepts logins |
+| `honeypot.deception.remote` | SSH, Telnet and FTP honeypots |
 | `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
+| `honeypot.deception.database` | The database honeypots: per-source state and quotas, an SQL lexer, parser and engine shared by MySQL and PostgreSQL, each protocol's codec and commands, SCRAM and generated TLS certificates |
 | `honeypot.cli` | Command-line interface |
 
 Dependencies point downwards in the diagram. `common` depends on nothing. `telemetry`
@@ -231,12 +235,44 @@ zones and refuses everything else. It never forwards or resolves a query, so it
 cannot be abused as an open resolver, and its UDP replies are truncated or dropped
 to respect the amplification guard.
 
+**D16. Database protocols implemented in the honeypot, not proxied.** Each database
+decoy speaks its wire protocol itself and answers from in-memory data, instead of
+fronting a real server. A real server would run what attackers send: `COPY ...
+PROGRAM`, user-defined functions, modules and scripts. A model can record those and
+refuse them convincingly.
+*Consequence:* a decoy behaves like the real server only as far as it is
+implemented. Rare statements, options and error paths reveal the emulation.
+
+**D17. One SQL engine for two dialects.** MySQL and PostgreSQL share a lexer, a
+parser and an engine for queries and data changes. A dialect supplies what differs:
+quoting, error codes and messages, system tables, functions and result names. Each
+protocol module handles the statements specific to its server, such as `SHOW`,
+`COPY` or account management.
+*Consequence:* a fix to the engine helps both decoys, and the dialect interface
+keeps either server's quirks out of the other.
+
+**D18. A copy of the decoy data per source address.** Each source address gets its
+own copy of the decoy data, created on its first connection, bounded by a storage
+quota and forgotten for the least recently seen source when too many are tracked.
+Attackers see their own changes on reconnecting, which ransom and persistence bots
+check, while one attacker can never see or destroy what another left, nor exhaust
+memory.
+
+**D19. Hashed logins checked against candidates.** Protocols that hash the password
+on the client never reveal it. The decoys check the client's proof against the
+passwords of the credential rules, common passwords and the username, and record a
+password only when one matches.
+*Consequence:* passwords outside that list are recorded as null for MySQL's native
+authentication, PostgreSQL's `md5` and `scram-sha-256`, and MongoDB's SCRAM. The
+MySQL and PostgreSQL decoys can instead ask for clear-text passwords, which records
+all of them.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
 |---|---|---|
 | 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
-| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, credential capture on SSH, Telnet and FTP) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP) |
 | 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP) |
 | 4 | Disposable, isolated real environment | Planned |
 
@@ -257,7 +293,8 @@ intelligence layer:
   - malware collection,
   - client honeypots.
 
-  *HTTP, SSH, Telnet, FTP and DNS implemented; the rest planned.*
+  *HTTP, SSH, Telnet, FTP, DNS and the MySQL, PostgreSQL, Redis, MongoDB and
+  Elasticsearch decoys implemented; the rest planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*
 - **Intelligence:**
@@ -281,5 +318,8 @@ intelligence layer:
   connection.
 - Detection is signature-based and works on single requests. Correlation across
   requests and protocols is not implemented yet.
+- The SQL engine has no recursive common table expressions, window functions,
+  stored procedures or triggers, and `ROLLBACK` ends a transaction without undoing
+  its changes.
 - There is no management API or dashboard. Data is inspected with the command line,
   or by consuming the JSON Lines and SQLite outputs.
