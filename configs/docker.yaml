@@ -65,3 +65,38 @@ honeypots:
     listen:
       - host: 0.0.0.0
         port: 5053
+
+  - plugin: redis
+    name: redis
+    listen:
+      - host: 0.0.0.0
+        port: 6379
+
+  - plugin: mysql
+    name: mysql
+    listen:
+      - host: 0.0.0.0
+        port: 3306
+    settings:
+      # Keep the TLS certificate in the volume so it survives restarts.
+      key_directory: /var/lib/honeypot/tls
+
+  - plugin: postgresql
+    name: postgresql
+    listen:
+      - host: 0.0.0.0
+        port: 5432
+    settings:
+      key_directory: /var/lib/honeypot/tls
+
+  - plugin: mongodb
+    name: mongodb
+    listen:
+      - host: 0.0.0.0
+        port: 27017
+
+  - plugin: elasticsearch
+    name: elasticsearch
+    listen:
+      - host: 0.0.0.0
+        port: 9200
