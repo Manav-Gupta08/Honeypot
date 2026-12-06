@@ -2,13 +2,13 @@
 
 Every observation is recorded as an event. All events share one envelope. The `data`
 payload depends on the event type and is validated against a fixed model for that
-type. The schema is versioned: this document describes version `1.1`.
+type. The schema is versioned: this document describes version `1.2`.
 
 ## Envelope
 
 | Field | Type | Description |
 |---|---|---|
-| `schema_version` | string | `"1.1"` for events written by this version. Events of version `1.0` are still read. |
+| `schema_version` | string | `"1.2"` for events written by this version. Events of versions `1.0` and `1.1` are still read. |
 | `event_id` | UUID | Unique id of the event. Used to de-duplicate retried deliveries. |
 | `type` | string | One of the [event types](#event-types). |
 | `timestamp` | string | UTC time with microseconds, in ISO 8601 format. |
@@ -54,13 +54,21 @@ first 100.
 | `service.enumerated` | Reconnaissance is recognised | `category`, `rule_id`, `description`, `resource`, `related_event_id` |
 | `client.identified` | A client announces its software | `software`, `detail` (nullable) |
 | `query.received` | A DNS query is answered | `name`, `query_type`, `query_class`, `opcode`, `recursion_desired`, `response_code`, `transaction_id` |
+| `database.query` | A database decoy receives a statement or command | `statement`, `operation`, `database` (nullable), `error` (nullable) |
 
-`related_event_id` links a finding to the `request.received` event that caused it.
+`related_event_id` links a finding to the `request.received` or `database.query`
+event that caused it.
 
 Field notes:
 - `method` of `authentication.attempt` names how the credentials arrived:
-  `password` (SSH, Telnet, FTP), `publickey` (SSH), `form`, `json`, `xmlrpc` or
-  `http-basic` (HTTP).
+  `password` (SSH, Telnet, FTP, Redis, PostgreSQL), `publickey` (SSH), `form`,
+  `json`, `xmlrpc` or `http-basic` (HTTP, Elasticsearch), `md5` or `scram-sha-256`
+  (PostgreSQL), `scram-sha-1` or `scram-sha-256` (MongoDB), and
+  `mysql_native_password` or `mysql_clear_password` (MySQL).
+- `password` is null when the client proved knowledge of a password without
+  sending it, as hashed database logins do, and the password was not among the
+  ones the decoy checked. See [database logins](#database-logins).
+- `target` is the database a database client logs in to, when it names one.
 - `key_fingerprint` is the SHA256 fingerprint of an offered SSH public key, in the
   format `ssh-keygen -l` prints.
 - `prompt` is set when a command line was typed in answer to a prompt, such as
@@ -68,6 +76,33 @@ Field notes:
 - `client.identified` is emitted once per SSH connection with the client's version
   line as `detail`.
 - `query.received` is described in [the DNS honeypot](protocols/dns.md#events).
+- `database.query` is described [below](#database-queries).
+
+### Database queries
+
+The database decoys record every statement or command as a `database.query` event:
+
+- `statement` is the text as the client sent it: an SQL statement, a Redis command
+  line, the JSON of a MongoDB command, or the method, path and body of an
+  Elasticsearch request. Values bound to a prepared statement follow it on a line
+  of its own, as `-- parameters: [...]`.
+- `operation` is the kind of statement, such as `SELECT`, `CONFIG SET`, `find` or
+  `search`.
+- `database` is the database the statement ran in, if any.
+- `error` is the error returned to the client, if any.
+
+The event carries `database:<kind>` tags for what the statement did. Attacks and
+reconnaissance found in it are reported as separate `exploit.attempt` and
+`service.enumerated` events whose `related_event_id` is the query's `event_id`.
+
+### Database logins
+
+Database protocols that hash the password on the client (MySQL's native
+authentication, PostgreSQL's `md5` and `scram-sha-256`, MongoDB's SCRAM) never send
+it. The decoy checks the client's proof against a list of candidates: the
+passwords of the credential rules for that username, common passwords and the
+username itself. When one matches, it is recorded as `password`; otherwise
+`password` is null and only a rule accepting any password can let the login in.
 
 ### Session and connection end reasons
 
@@ -101,12 +136,13 @@ delivered in the order they were emitted.
 | `ssh:scp` | SSH | A file received through `scp`. |
 | `ssh:forwarding` | SSH | A refused port forwarding request. |
 | `dns:<kind>` | DNS | Notable queries and replies, for example `dns:zone-transfer` or `dns:truncated`. See [DNS tags](protocols/dns.md#events). |
+| `database:<kind>` | Database decoys | What a `database.query` did: `read`, `write`, `destruction`, `administration`, `configuration`, `execution`, `file-access`, `recon` or `replication`. |
 
 ## Example
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "event_id": "9c6c1f5e-2d0b-4a55-9b1e-3f0f6f0ad3c2",
   "type": "exploit.attempt",
   "timestamp": "YYYY-MM-DDTHH:MM:SS.ffffffZ",
