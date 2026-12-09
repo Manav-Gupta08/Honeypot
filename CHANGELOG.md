@@ -25,13 +25,43 @@ All notable changes to this project are documented in this file. The format foll
   in-memory filesystem with quotas, and a bash-like shell with loops, arithmetic,
   redirections, pipelines and scripts. Commands are implemented in Python and tagged
   by intent. Nothing is executed on the host and nothing reaches the network.
-- Credential rules that decide which logins succeed on SSH, Telnet and FTP.
+- Credential rules that decide which logins succeed on SSH, Telnet, FTP and the
+  database honeypots.
 - HTTP profiles `phpmyadmin`, `router` and `api-gateway`, and JSON login capture.
 - Event schema 1.1: `client.identified` and `query.received` events, and the
   `key_fingerprint` and `prompt` fields. Events of version 1.0 are still read.
 - Dependency on asyncssh for the SSH protocol, which provides key exchange,
   encryption and authentication. It runs on connections accepted by the platform's
   own listener, so all limits and session events still apply.
+- MySQL honeypot that looks like MySQL 5.7: native and clear-text authentication,
+  TLS, text and binary protocols, prepared statements, `information_schema` and
+  `mysql` tables, and detection of file access, user-defined functions, backdoor
+  accounts and configuration changes.
+- PostgreSQL honeypot that looks like PostgreSQL 13: password, `md5` and SCRAM
+  authentication, TLS, the simple and extended query protocols, transactions,
+  `COPY` and the `pg_catalog` that `psql` reads. `COPY ... PROGRAM`, file functions,
+  native functions and `ALTER SYSTEM` are recorded and answered without touching the
+  host.
+- An SQL lexer, parser and engine shared by the MySQL and PostgreSQL honeypots, with
+  joins, subqueries, grouping, unions, `VALUES`, common table expressions, arrays and
+  `RETURNING`.
+- Redis honeypot that looks like Redis 5.0, with strings, lists, hashes and sets, and
+  detection of dump file abuse, rogue replication, module loading, Lua sandbox
+  escapes and `MIGRATE`.
+- MongoDB honeypot that looks like MongoDB 6.0: `OP_MSG` and `OP_QUERY`, SCRAM
+  authentication, CRUD, aggregation and administration commands, and detection of
+  server-side JavaScript, backdoor users and parameter changes.
+- Elasticsearch honeypot that looks like Elasticsearch 7.17: the REST API for
+  indices, documents, search, aggregations and the cluster, optional HTTP Basic
+  authentication, and detection of scripts, snapshot repository abuse and cluster
+  setting changes.
+- Each source address gets its own copy of a database honeypot's data, within a
+  storage quota, so attackers see their own changes and never each other's.
+- Ransom note detection for the database honeypots.
+- Event schema 1.2: the `database.query` event and `database:*` tags. Events of
+  versions 1.0 and 1.1 are still read.
+- Dependency on `cryptography` for the TLS certificates of the MySQL and PostgreSQL
+  honeypots.
 
 ### Changed
 
@@ -39,6 +69,10 @@ All notable changes to this project are documented in this file. The format foll
   serve a protocol over both TCP and UDP.
 - The container image and compose file publish the new services, and the compose
   memory limit is 512 MiB.
+- The HTTP request loop is a base class that other plugins speaking HTTP, such as
+  the Elasticsearch honeypot, build on.
+- Login recording moved next to the credential rules, in a module shared by every
+  honeypot that accepts logins. Logins name the database they target.
 
 ## [0.1.0]
 
