@@ -48,7 +48,7 @@ first 100.
 | `command.executed` | A command is submitted to a simulated system | `command`, `working_directory` (nullable), `prompt` (nullable) |
 | `request.received` | An application request is parsed | `method`, `target`, `path`, `query`, `http_version`, `host`, `user_agent`, `headers` (list of `[name, value]`), `body_size`, `body_sha256`, `body_preview`, `body_truncated` |
 | `file.uploaded` | A client sends a file | `filename`, `size`, `sha256`, `content_type`, `truncated` |
-| `file.downloaded` | A client retrieves a file | same as `file.uploaded` |
+| `file.downloaded` | A client retrieves a file or reads a decoy mail message | same as `file.uploaded` |
 | `protocol.violation` | Input violates the protocol | `reason`, `detail`, `raw_preview` |
 | `exploit.attempt` | A detection rule matches | `category`, `rule_id`, `description`, `confidence` (`low`, `medium`, `high`), `location`, `evidence`, `related_event_id` |
 | `service.enumerated` | Reconnaissance is recognised | `category`, `rule_id`, `description`, `resource`, `related_event_id` |
@@ -62,11 +62,11 @@ event that caused it.
 
 Field notes:
 - `method` of `authentication.attempt` names how the credentials arrived:
-  `password` (SSH, Telnet, FTP, Redis, PostgreSQL), `publickey` (SSH), `form`,
+  `password` (SSH, Telnet, FTP, POP3, IMAP, Redis, PostgreSQL), `publickey` (SSH), `form`,
   `json`, `xmlrpc` or `http-basic` (HTTP, Elasticsearch), `md5` or `scram-sha-256`
   (PostgreSQL), `scram-sha-1` or `scram-sha-256` (MongoDB), and
   `mysql_native_password` or `mysql_clear_password` (MySQL), and `plain` or `login`
-  (SMTP).
+  (SMTP, POP3, IMAP).
 - `password` is null when the client proved knowledge of a password without
   sending it, as hashed database logins do, and the password was not among the
   ones the decoy checked. See [database logins](#database-logins).
