@@ -110,6 +110,13 @@
   range as well as the control port, and set `passive_address` to the address
   clients connect to when the sensor is behind NAT or in a container.
 
+**Mail clients refuse the SMTP honeypot's `STARTTLS`**
+
+: The certificate is self-signed and names `hostname`, so clients that verify
+  certificates refuse it. Scanners and bots usually do not verify. Set
+  `key_directory` so that the same certificate is presented after a restart, or set
+  `tls: false` to stop offering `STARTTLS`.
+
 **The MySQL client refuses to log in with `mysql_clear_password`**
 
 : Clients send clear-text passwords only when told to, for example with

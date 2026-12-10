@@ -71,6 +71,10 @@ Real sockets on loopback:
 - **Telnet honeypot:** option negotiation, logins, echo, line editing and byte 255.
 - **FTP honeypot** with the standard library's `ftplib`: logins, passive transfers,
   uploads and their limit, the anonymous root, active mode and `SITE` attacks.
+- **SMTP honeypot** with the standard library's `smtplib` and raw sockets: messages,
+  attachments and links, dot-stuffing, size limits, relay tests, mailbox lookups,
+  `AUTH` and `STARTTLS`, command order and the Exim, `STARTTLS` and smuggling
+  detections.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -91,8 +95,8 @@ Real sockets on loopback:
   console, text logs, JSON Lines or command output unescaped.
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
-  commands in the simulated shell, and for SSH, FTP and DNS sessions that ask for
-  forwarding, active mode or recursion.
+  commands in the simulated shell, and for SSH, FTP, DNS and SMTP sessions that ask for
+  forwarding, active mode, recursion or mail relaying.
 
 ### End-to-end tests (`tests/end_to_end`)
 
