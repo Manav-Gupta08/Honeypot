@@ -27,7 +27,7 @@ protocol-aware behaviour and pass protocol and integration tests.
 | 2 | Networking framework, connection manager, HTTP honeypot | Done |
 | 3 | SSH, Telnet, FTP and DNS | Done |
 | 4 | Database honeypots | Done |
-| 5 | Email, file-sharing and remote-management services | Next |
+| 5 | Email, file-sharing and remote-management services | In progress |
 | 6 | IoT and messaging protocols | Planned |
 | 7 | Industrial control systems | Planned |
 | 8 | Cloud and infrastructure deception | Planned |
@@ -105,9 +105,18 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] Enumeration of schemas, users, keys, indices and server information
 - [x] Event schema 1.2: database query events
 
+### Phase 5: email, file sharing and remote management (in progress)
+
+- [x] SMTP: `AUTH`, `STARTTLS`, message recording with attachment hashes and links,
+      relay and mailbox probe detection, Exim, `STARTTLS` and smuggling detection
+- [x] Event schema 1.3: the `email.received` event
+- [ ] POP3 and IMAP
+- [ ] SMB
+- [ ] RDP and VNC authentication capture
+
 ### Later phases
 
-- [ ] Phase 5: SMTP, IMAP and POP3; SMB; RDP and VNC authentication capture
+- [ ] Phase 5: SMTP (done), IMAP and POP3; SMB; RDP and VNC authentication capture
 - [ ] Phase 6: MQTT, CoAP, UPnP; device web interfaces
 - [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
 - [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
