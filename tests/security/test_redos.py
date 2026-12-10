@@ -13,6 +13,8 @@ from typing import Any
 import pytest
 
 from honeypot.deception.infrastructure.dns import zone
+from honeypot.deception.mail import message as mail_message
+from honeypot.deception.mail.smtp import plugin as smtp_plugin
 from honeypot.deception.remote.ftp import plugin as ftp_plugin
 from honeypot.deception.remote.ssh import server as ssh_server
 from honeypot.deception.shell import arithmetic, parser
@@ -85,6 +87,8 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         builtins,
         profile,
         ftp_plugin,
+        smtp_plugin,
+        mail_message,
         ssh_server,
         zone,
     )
