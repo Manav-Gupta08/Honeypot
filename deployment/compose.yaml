@@ -2,7 +2,7 @@
 #
 #   docker compose -f deployment/compose.yaml up -d --build
 #
-# The honeypot answers on ports 21, 22, 23, 53 and 80 of the host, on 30000 to
+# The honeypot answers on ports 21, 22, 23, 25, 53 and 80 of the host, on 30000 to
 # 30009 for passive FTP, and on the standard ports of MySQL (3306), PostgreSQL
 # (5432), Redis (6379), Elasticsearch (9200) and MongoDB (27017). Before starting it, move the host's own SSH server to
 # another port and make sure nothing else uses these ports (on Ubuntu,
@@ -22,6 +22,7 @@ services:
       - "21:2121"
       - "22:2222"
       - "23:2323"
+      - "25:2525"
       - "53:5053/udp"
       - "53:5053/tcp"
       - "80:8080"

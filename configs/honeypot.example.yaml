@@ -158,6 +158,26 @@ honeypots:
       data_timeout_seconds: 30
       max_upload_bytes: 8388608
 
+  # SMTP server that looks like Postfix. It records logins, commands and every
+  # message sent to it, and never delivers or forwards anything.
+  - plugin: smtp
+    name: smtp
+    listen:
+      - host: 127.0.0.1
+        port: 2525
+    settings:
+      hostname: mail.example.com
+      banner: ESMTP Postfix (Ubuntu)
+      local_domains: [example.com]
+      mailboxes: [admin, administrator, info, root, support, webmaster]
+      # Credentials offered to AUTH PLAIN and AUTH LOGIN are always recorded; this
+      # decides which of them are accepted. Without an allow rule none are.
+      credentials: []
+      open_relay: false              # accept mail for other domains (still never sent)
+      max_message_bytes: 1048576
+      tls: true                      # offer STARTTLS with a generated certificate
+      # key_directory: /var/lib/honeypot/tls
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns
