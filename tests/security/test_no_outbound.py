@@ -132,6 +132,16 @@ async def test_remote_and_dns_honeypots_make_no_outbound_connections(
                 },
                 {"plugin": "dns", "listen": loopback},
                 {
+                    "plugin": "pop3",
+                    "listen": loopback,
+                    "settings": {"credentials": [{"username": "*"}]},
+                },
+                {
+                    "plugin": "imap",
+                    "listen": loopback,
+                    "settings": {"credentials": [{"username": "*"}]},
+                },
+                {
                     "plugin": "smtp",
                     "listen": loopback,
                     "settings": {"open_relay": True, "failure_delay_seconds": 0},
@@ -205,6 +215,31 @@ async def test_remote_and_dns_honeypots_make_no_outbound_connections(
         assert b"221" in await asyncio.wait_for(mail_reader.read(), 5)
         mail_writer.close()
         await mail_writer.wait_closed()
+
+        # POP3 and IMAP: logins, then commands that name hosts and mailboxes elsewhere.
+        for mail_plugin, lines in (
+            ("pop3", ["USER a", "PASS b", "RETR 1", "TOP 1 5", "QUIT"]),
+            (
+                "imap",
+                [
+                    'a LOGIN "a" "b"',
+                    'b SELECT "INBOX"',
+                    "c FETCH 1 (RFC822)",
+                    'd COPY 1 "imap://198.51.100.9/Elsewhere"',
+                    'e APPEND "x@198.51.100.9" {1+}\r\nx',
+                    "f LOGOUT",
+                ],
+            ),
+        ):
+            mail_reader, mail_writer = await asyncio.open_connection(
+                "127.0.0.1", ports[mail_plugin]["tcp"]
+            )
+            for line in lines:
+                mail_writer.write(line.encode() + b"\r\n")
+            await mail_writer.drain()
+            assert await asyncio.wait_for(mail_reader.read(), 5)
+            mail_writer.close()
+            await mail_writer.wait_closed()
 
         # DNS: recursive queries for names outside the served zones.
         for name in (b"\x08attacker\x07example\x00", b"\x03www\x06google\x03com\x00"):
