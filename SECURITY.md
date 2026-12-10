@@ -51,7 +51,8 @@ These properties are enforced in code and covered by automated tests.
   scripts, MongoDB and Elasticsearch scripts are recorded and never run, and their
   file functions work on files that exist only in memory. A mail message is parsed
   by the standard library and summarised; its attachments are hashed and never
-  opened.
+  opened. The POP3 and IMAP decoy mailboxes are built from the configuration, never
+  from client input, and `APPEND` is refused.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
   `wget`, `curl` and the other network commands of the simulated shell only pretend.

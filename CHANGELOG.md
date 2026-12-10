@@ -22,6 +22,10 @@ All notable changes to this project are documented in this file. The format foll
   attachment hashes. It recognises open relay tests, mailbox harvesting and `VRFY`,
   Exim string expansion, commands injected before `STARTTLS` and SMTP smuggling. It
   never delivers, relays or bounces a message.
+- POP3 and IMAP honeypots that look like Dovecot: `USER`/`PASS`, `AUTH` and `LOGIN`
+  capture, `STLS` and `STARTTLS`, and decoy mailboxes with listing, search, fetch and
+  flags for the logins the credential rules accept. Each message a client reads is
+  recorded as a download. Changes to a mailbox last for the connection only.
 - Event schema 1.3: the `email.received` event. Events of versions 1.0 to 1.2 are
   still read.
 - DNS honeypot over UDP and TCP: authoritative answers for configured zones with
