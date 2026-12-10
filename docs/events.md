@@ -2,13 +2,13 @@
 
 Every observation is recorded as an event. All events share one envelope. The `data`
 payload depends on the event type and is validated against a fixed model for that
-type. The schema is versioned: this document describes version `1.2`.
+type. The schema is versioned: this document describes version `1.3`.
 
 ## Envelope
 
 | Field | Type | Description |
 |---|---|---|
-| `schema_version` | string | `"1.2"` for events written by this version. Events of versions `1.0` and `1.1` are still read. |
+| `schema_version` | string | `"1.3"` for events written by this version. Events of versions `1.0` to `1.2` are still read. |
 | `event_id` | UUID | Unique id of the event. Used to de-duplicate retried deliveries. |
 | `type` | string | One of the [event types](#event-types). |
 | `timestamp` | string | UTC time with microseconds, in ISO 8601 format. |
@@ -55,6 +55,7 @@ first 100.
 | `client.identified` | A client announces its software | `software`, `detail` (nullable) |
 | `query.received` | A DNS query is answered | `name`, `query_type`, `query_class`, `opcode`, `recursion_desired`, `response_code`, `transaction_id` |
 | `database.query` | A database decoy receives a statement or command | `statement`, `operation`, `database` (nullable), `error` (nullable) |
+| `email.received` | A mail honeypot receives a message | `helo`, `mail_from`, `recipients`, `authenticated_as`, `subject`, `message_id`, `size`, `sha256`, `headers`, `body_preview`, `truncated`, `attachments`, `urls` |
 
 `related_event_id` links a finding to the `request.received` or `database.query`
 event that caused it.
@@ -64,7 +65,8 @@ Field notes:
   `password` (SSH, Telnet, FTP, Redis, PostgreSQL), `publickey` (SSH), `form`,
   `json`, `xmlrpc` or `http-basic` (HTTP, Elasticsearch), `md5` or `scram-sha-256`
   (PostgreSQL), `scram-sha-1` or `scram-sha-256` (MongoDB), and
-  `mysql_native_password` or `mysql_clear_password` (MySQL).
+  `mysql_native_password` or `mysql_clear_password` (MySQL), and `plain` or `login`
+  (SMTP).
 - `password` is null when the client proved knowledge of a password without
   sending it, as hashed database logins do, and the password was not among the
   ones the decoy checked. See [database logins](#database-logins).
@@ -77,6 +79,7 @@ Field notes:
   line as `detail`.
 - `query.received` is described in [the DNS honeypot](protocols/dns.md#events).
 - `database.query` is described [below](#database-queries).
+- `email.received` is described [below](#email-messages).
 
 ### Database queries
 
@@ -94,6 +97,25 @@ The database decoys record every statement or command as a `database.query` even
 The event carries `database:<kind>` tags for what the statement did. Attacks and
 reconnaissance found in it are reported as separate `exploit.attempt` and
 `service.enumerated` events whose `related_event_id` is the query's `event_id`.
+
+### Email messages
+
+A mail honeypot records each message it accepts as one `email.received` event:
+
+- `helo` is the name the client gave in `HELO` or `EHLO`, `mail_from` the envelope
+  sender (empty for a bounce) and `recipients` the envelope recipients, at most 100.
+- `authenticated_as` is the username of a login that succeeded on the connection,
+  or null.
+- `subject` and `message_id` are the values of those headers, with encoded words
+  decoded. `headers` lists the first 100 header fields as `[name, value]` pairs.
+- `size` is the number of bytes received, `sha256` the hash of the bytes kept, and
+  `truncated` is true when the message was larger than the honeypot keeps.
+- `body_preview` is the start of the first plain-text part, or of the first HTML part
+  if there is none, up to 4096 characters.
+- `attachments` lists up to 50 parts that are not text or that have a file name, with
+  their `filename`, `content_type`, `size` and `sha256` after transfer decoding.
+  Their content is not kept.
+- `urls` lists up to 50 `http` and `https` links found in the text parts.
 
 ### Database logins
 
@@ -142,7 +164,7 @@ delivered in the order they were emitted.
 
 ```json
 {
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "event_id": "9c6c1f5e-2d0b-4a55-9b1e-3f0f6f0ad3c2",
   "type": "exploit.attempt",
   "timestamp": "YYYY-MM-DDTHH:MM:SS.ffffffZ",
