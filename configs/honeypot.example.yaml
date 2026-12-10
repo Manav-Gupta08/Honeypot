@@ -178,6 +178,34 @@ honeypots:
       tls: true                      # offer STARTTLS with a generated certificate
       # key_directory: /var/lib/honeypot/tls
 
+  # POP3 and IMAP servers that look like Dovecot. They record logins and commands.
+  # A login that a credential rule accepts opens a mailbox of decoy messages, which
+  # is a copy for that connection: nothing the client does to it is kept.
+  - plugin: pop3
+    name: pop3
+    listen:
+      - host: 127.0.0.1
+        port: 2110
+    settings:
+      banner: Dovecot ready.
+      credentials: []                # an allow rule such as {username: "*"} opens mailboxes
+      domain: example.com
+      tls: true                      # offer STLS with a generated certificate
+      # key_directory: /var/lib/honeypot/tls
+      # messages:
+      #   - {sender: "IT Support <it-support@example.com>", subject: Welcome, body: "Hello", age_days: 3}
+
+  - plugin: imap
+    name: imap
+    listen:
+      - host: 127.0.0.1
+        port: 2143
+    settings:
+      banner: Dovecot ready.
+      credentials: []
+      domain: example.com
+      tls: true                      # offer STARTTLS with a generated certificate
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns

@@ -74,6 +74,22 @@ honeypots:
     settings:
       key_directory: /var/lib/honeypot/tls
 
+  - plugin: pop3
+    name: pop3
+    listen:
+      - host: 0.0.0.0
+        port: 2110
+    settings:
+      key_directory: /var/lib/honeypot/tls
+
+  - plugin: imap
+    name: imap
+    listen:
+      - host: 0.0.0.0
+        port: 2143
+    settings:
+      key_directory: /var/lib/honeypot/tls
+
   - plugin: redis
     name: redis
     listen:
