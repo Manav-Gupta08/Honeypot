@@ -110,13 +110,13 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] SMTP: `AUTH`, `STARTTLS`, message recording with attachment hashes and links,
       relay and mailbox probe detection, Exim, `STARTTLS` and smuggling detection
 - [x] Event schema 1.3: the `email.received` event
-- [ ] POP3 and IMAP
+- [x] POP3 and IMAP with decoy mailboxes and read recording
 - [ ] SMB
 - [ ] RDP and VNC authentication capture
 
 ### Later phases
 
-- [ ] Phase 5: SMTP (done), IMAP and POP3; SMB; RDP and VNC authentication capture
+- [ ] Phase 5: SMTP, IMAP and POP3 (done); SMB; RDP and VNC authentication capture
 - [ ] Phase 6: MQTT, CoAP, UPnP; device web interfaces
 - [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
 - [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens

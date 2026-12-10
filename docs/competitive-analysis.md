@@ -142,7 +142,7 @@ No code from these projects is used in Honeypot.
 |---|---|---|---|---|---|---|---|---|
 | SSH and Telnet | Strong | No | No | Basic | Credentials | Via Cowrie | Credentials, simulated shell | Isolated real systems (phase 13) |
 | Web | No | Basic | Basic | Basic | Credentials | Via components | Profiles, credentials, attack classification | Broader profiles |
-| Email | Not listed | Not listed | Not listed | Not listed | Credentials | Via components | SMTP with message recording | POP3 and IMAP (phase 5) |
+| Email | Not listed | Not listed | Not listed | Not listed | Credentials | Via components | SMTP with message recording, POP3 and IMAP with decoy mailboxes | More mail behaviour |
 | Databases | No | Selected | No | Selected | Credentials | Via components | MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch with per-source data and attack detection | More engines |
 | Industrial | No | No | Strong | No | No | Via Conpot | No | Phase 7 |
 | Malware capture | Downloads | Strong | No | No | No | Via components | Upload hashes only | Phase 9 |
