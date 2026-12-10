@@ -41,6 +41,8 @@ ENTRY_POINT_GROUP = "honeypot.plugins"
 BUILTIN_PLUGINS: tuple[str, ...] = (
     "honeypot.deception.web.http.plugin:HTTPHoneypot",
     "honeypot.deception.remote.ftp.plugin:FTPHoneypot",
+    "honeypot.deception.mail.imap.plugin:IMAPHoneypot",
+    "honeypot.deception.mail.pop3.plugin:POP3Honeypot",
     "honeypot.deception.mail.smtp.plugin:SMTPHoneypot",
     "honeypot.deception.remote.ssh.plugin:SSHHoneypot",
     "honeypot.deception.remote.telnet.plugin:TelnetHoneypot",
