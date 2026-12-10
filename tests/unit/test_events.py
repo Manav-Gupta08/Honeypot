@@ -134,9 +134,10 @@ def test_source_network_classification_is_idempotent() -> None:
 
 
 def test_older_schema_versions_are_still_accepted() -> None:
-    assert SCHEMA_VERSION == "1.2"
+    assert SCHEMA_VERSION == "1.3"
     assert make_event(schema_version="1.0").schema_version == "1.0"
     assert make_event(schema_version="1.1").schema_version == "1.1"
+    assert make_event(schema_version="1.2").schema_version == "1.2"
     with pytest.raises(ValidationError):
         make_event(schema_version="2.0")
 
@@ -222,3 +223,21 @@ def test_database_query_event() -> None:
     )
     with pytest.raises(ValidationError, match="operation"):
         make_event(EventType.DATABASE_QUERY, data={"statement": "PING"})
+
+
+def test_email_received_payload_is_validated_and_capped() -> None:
+    event = make_event(
+        EventType.EMAIL_RECEIVED,
+        data={
+            "recipients": [f"user{n}@example.com" for n in range(500)],
+            "urls": [f"http://example.com/{n}" for n in range(500)],
+            "size": 10,
+            "sha256": "0" * 64,
+        },
+    )
+    assert len(event.data["recipients"]) == 100
+    assert len(event.data["urls"]) == 50
+    assert event.data["attachments"] == []
+    assert event.data["mail_from"] is None
+    with pytest.raises(ValidationError):
+        make_event(EventType.EMAIL_RECEIVED, data={"size": 1, "sha256": "nope"})

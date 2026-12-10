@@ -56,6 +56,11 @@ def summarize(event: Event) -> str:
                 text = f"[{data['database']}] {text}"
             if data.get("error") is not None:
                 text += f" -> error: {data['error']}"
+        case EventType.EMAIL_RECEIVED:
+            text = (
+                f"from={data.get('mail_from')!r} to={len(data['recipients'])} recipient(s) "
+                f"subject={data.get('subject')!r} size={data['size']}"
+            )
         case _:
             text = ""
     return escape_control(truncate(text, _SUMMARY_LIMIT))

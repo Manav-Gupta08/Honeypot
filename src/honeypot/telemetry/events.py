@@ -29,11 +29,14 @@ from pydantic import (
 from honeypot.common.text import truncate
 from honeypot.common.timeutil import utc_now
 
-SCHEMA_VERSION: Final = "1.2"
-SchemaVersion = Literal["1.0", "1.1", "1.2"]
-"""Versions this release reads. Versions 1.1 and 1.2 only add optional fields and event
+SCHEMA_VERSION: Final = "1.3"
+SchemaVersion = Literal["1.0", "1.1", "1.2", "1.3"]
+"""Versions this release reads. Versions 1.1 to 1.3 only add optional fields and event
 types."""
 MAX_HEADERS = 100
+MAX_RECIPIENTS = 100
+MAX_ATTACHMENTS = 50
+MAX_URLS = 50
 
 
 def _clip(limit: int) -> Callable[[str], str]:
@@ -69,6 +72,7 @@ class EventType(StrEnum):
     CLIENT_IDENTIFIED = "client.identified"
     QUERY_RECEIVED = "query.received"
     DATABASE_QUERY = "database.query"
+    EMAIL_RECEIVED = "email.received"
 
 
 class Transport(StrEnum):
@@ -212,6 +216,41 @@ class DatabaseQueryData(_Payload):
     error: Text | None = None
 
 
+def _cap_recipients(recipients: list[str]) -> list[str]:
+    return recipients[:MAX_RECIPIENTS]
+
+
+def _cap_urls(urls: list[str]) -> list[str]:
+    return urls[:MAX_URLS]
+
+
+class EmailAttachmentData(_Payload):
+    filename: Text | None = None
+    content_type: ShortText
+    size: int = Field(ge=0)
+    sha256: Sha256
+
+
+class EmailReceivedData(_Payload):
+    helo: Text | None = None
+    mail_from: Text | None = None
+    recipients: Annotated[list[Text], AfterValidator(_cap_recipients)] = Field(default_factory=list)
+    authenticated_as: Text | None = None
+    subject: Text | None = None
+    message_id: Text | None = None
+    size: int = Field(ge=0)
+    sha256: Sha256
+    headers: Annotated[list[tuple[ShortText, Text]], AfterValidator(_cap_headers)] = Field(
+        default_factory=list
+    )
+    body_preview: LongText | None = None
+    truncated: bool = False
+    attachments: Annotated[
+        list[EmailAttachmentData], AfterValidator(lambda items: items[:MAX_ATTACHMENTS])
+    ] = Field(default_factory=list)
+    urls: Annotated[list[Text], AfterValidator(_cap_urls)] = Field(default_factory=list)
+
+
 PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.CONNECTION_OPENED: ConnectionOpenedData,
     EventType.CONNECTION_CLOSED: ConnectionClosedData,
@@ -229,6 +268,7 @@ PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.CLIENT_IDENTIFIED: ClientIdentifiedData,
     EventType.QUERY_RECEIVED: QueryReceivedData,
     EventType.DATABASE_QUERY: DatabaseQueryData,
+    EventType.EMAIL_RECEIVED: EmailReceivedData,
 }
 
 
