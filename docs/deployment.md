@@ -62,6 +62,8 @@ or any host directory other than configuration into the container.
 | 25/tcp | SMTP | 2525 |
 | 53/udp, 53/tcp | DNS | 5053 |
 | 80/tcp | HTTP | 8080 |
+| 110/tcp | POP3 | 2110 |
+| 143/tcp | IMAP | 2143 |
 | 3306/tcp | MySQL | 3306 |
 | 5432/tcp | PostgreSQL | 5432 |
 | 6379/tcp | Redis | 6379 |
@@ -81,7 +83,7 @@ Before starting the container:
   connect to. Without it, logins and commands are recorded but transfers fail.
 
 The SSH host keys are written to `/var/lib/honeypot/ssh-keys` in the volume, and
-the TLS certificates of MySQL, PostgreSQL and SMTP to `/var/lib/honeypot/tls`, so they stay
+the TLS certificates of MySQL, PostgreSQL, SMTP, POP3 and IMAP to `/var/lib/honeypot/tls`, so they stay
 the same across restarts and image upgrades. A honeypot whose host key or
 certificate changes at every restart is easy to recognise.
 

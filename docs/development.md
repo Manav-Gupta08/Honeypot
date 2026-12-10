@@ -53,7 +53,7 @@ src/honeypot/
   deception/system/, deception/shell/
                    simulated filesystem and shell
   deception/remote/  SSH, Telnet and FTP honeypots
-  deception/mail/  SMTP honeypot and message parsing
+  deception/mail/  SMTP, POP3 and IMAP honeypots, decoy mailboxes, message parsing
   deception/infrastructure/
                    DNS honeypot
   deception/database/

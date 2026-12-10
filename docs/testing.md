@@ -44,6 +44,7 @@ Pure logic, without sockets:
 - the SQL lexer, parser, engine and classification, run through the MySQL and
   PostgreSQL dialects, and PostgreSQL's message codec, types and `COPY ... PROGRAM`
   shell,
+- the IMAP tokenizer and sequence sets, and decoy mailboxes,
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
@@ -75,6 +76,10 @@ Real sockets on loopback:
   attachments and links, dot-stuffing, size limits, relay tests, mailbox lookups,
   `AUTH` and `STARTTLS`, command order and the Exim, `STARTTLS` and smuggling
   detections.
+- **POP3 and IMAP honeypots** with `poplib`, `imaplib` and raw sockets: logins and
+  their recording, mailboxes, listing, search, fetch and flags, `DELE` and `EXPUNGE`,
+  read-only mailboxes, literals, state and size limits, `STLS` and `STARTTLS` and the
+  injection detection.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -95,7 +100,7 @@ Real sockets on loopback:
   console, text logs, JSON Lines or command output unescaped.
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
-  commands in the simulated shell, and for SSH, FTP, DNS and SMTP sessions that ask for
+  commands in the simulated shell, and for SSH, FTP, DNS and mail sessions that ask for
   forwarding, active mode, recursion or mail relaying.
 
 ### End-to-end tests (`tests/end_to_end`)

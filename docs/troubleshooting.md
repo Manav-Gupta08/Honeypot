@@ -110,12 +110,19 @@
   range as well as the control port, and set `passive_address` to the address
   clients connect to when the sensor is behind NAT or in a container.
 
-**Mail clients refuse the SMTP honeypot's `STARTTLS`**
+**Mail clients refuse the `STARTTLS` or `STLS` of the mail honeypots**
 
 : The certificate is self-signed and names `hostname`, so clients that verify
   certificates refuse it. Scanners and bots usually do not verify. Set
   `key_directory` so that the same certificate is presented after a restart, or set
-  `tls: false` to stop offering `STARTTLS`.
+  `tls: false` to stop offering `STARTTLS` (SMTP, IMAP) or `STLS` (POP3).
+
+**A POP3 or IMAP login succeeds but the mailbox is empty, or every login fails**
+
+: Logins succeed only when a credential rule allows them, and by default none
+  does: the honeypot only records credentials. Add a rule such as
+  `{username: "*"}` to `credentials` to open the decoy mailbox. The `INBOX` is
+  empty if `messages` is set to an empty list.
 
 **The MySQL client refuses to log in with `mysql_clear_password`**
 

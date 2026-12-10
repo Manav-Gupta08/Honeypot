@@ -91,7 +91,7 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.deception.shell` | Shell parser, interpreter and commands of the simulated system |
 | `honeypot.deception.auth` | Credential rules and login recording, shared by every honeypot that accepts logins |
 | `honeypot.deception.remote` | SSH, Telnet and FTP honeypots |
-| `honeypot.deception.mail` | The SMTP honeypot and the message summaries mail honeypots record |
+| `honeypot.deception.mail` | The SMTP, POP3 and IMAP honeypots, the decoy mailboxes and the message summaries mail honeypots record |
 | `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
 | `honeypot.deception.database` | The database honeypots: per-source state and quotas, an SQL lexer, parser and engine shared by MySQL and PostgreSQL, each protocol's codec and commands, SCRAM and generated TLS certificates |
 | `honeypot.cli` | Command-line interface |
@@ -273,7 +273,7 @@ all of them.
 | Level | Meaning | Status |
 |---|---|---|
 | 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
-| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, SMTP) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP) |
 | 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP) |
 | 4 | Disposable, isolated real environment | Planned |
 
@@ -289,12 +289,12 @@ intelligence layer:
 - **Control plane:** a management API with authentication, role-based access control
   and audit logging; plugin and deployment management. *Planned.*
 - **Deception plane:**
-  - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, SMB and more),
+  - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, POP3, IMAP, SMB and more),
   - database, IoT, industrial control system and cloud decoys,
   - malware collection,
   - client honeypots.
 
-  *HTTP, SSH, Telnet, FTP, SMTP, DNS and the MySQL, PostgreSQL, Redis, MongoDB and
+  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, DNS and the MySQL, PostgreSQL, Redis, MongoDB and
   Elasticsearch decoys implemented; the rest planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*
