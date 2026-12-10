@@ -49,15 +49,19 @@ These properties are enforced in code and covered by automated tests.
   are written so that no input makes them slow. The database honeypots keep their
   data in memory: `COPY ... PROGRAM`, user-defined functions, Redis modules and Lua
   scripts, MongoDB and Elasticsearch scripts are recorded and never run, and their
-  file functions work on files that exist only in memory.
+  file functions work on files that exist only in memory. A mail message is parsed
+  by the standard library and summarised; its attachments are hashed and never
+  opened.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
   `wget`, `curl` and the other network commands of the simulated shell only pretend.
-  FTP active mode and SSH port forwarding are refused, the DNS honeypot never
+  FTP active mode and SSH port forwarding are refused, the SMTP honeypot never
+  delivers, relays or bounces a message (even as an open relay), the DNS honeypot never
   forwards a query, and Redis replication and `MIGRATE` connect to nothing. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
 - **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
-  and name, and an HTTP request keeps a bounded preview of its body. File content is
+  and name, an HTTP request keeps a bounded preview of its body, and an email message
+  keeps its headers, a bounded text preview, its links and a hash of each attachment. File content is
   never written to disk. Files sent over SSH or FTP are kept
   in the session's in-memory filesystem, within a per-session quota, and discarded
   when the connection ends.

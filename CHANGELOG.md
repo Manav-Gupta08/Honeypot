@@ -17,6 +17,13 @@ All notable changes to this project are documented in this file. The format foll
 - FTP honeypot that looks like vsftpd: anonymous and user logins, passive transfers,
   uploads and downloads, and detection of FTP bounce and `SITE` command attacks.
   Active mode is refused.
+- SMTP honeypot that looks like Postfix: `AUTH PLAIN` and `AUTH LOGIN` capture,
+  `STARTTLS`, and a record of every message with its headers, text preview, links and
+  attachment hashes. It recognises open relay tests, mailbox harvesting and `VRFY`,
+  Exim string expansion, commands injected before `STARTTLS` and SMTP smuggling. It
+  never delivers, relays or bounces a message.
+- Event schema 1.3: the `email.received` event. Events of versions 1.0 to 1.2 are
+  still read.
 - DNS honeypot over UDP and TCP: authoritative answers for configured zones with
   wildcards, CNAME chains, negative answers and EDNS. It refuses recursion and zone
   transfers, recognises fingerprinting and open resolver probes, and truncates or

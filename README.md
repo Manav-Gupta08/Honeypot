@@ -9,7 +9,7 @@ limiting, sessions, health reporting and event delivery. Adding a service theref
 means writing protocol behaviour, not infrastructure.
 
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
-> SSH, Telnet, FTP, DNS, MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are
+> SSH, Telnet, FTP, SMTP, DNS, MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are
 > implemented and tested. Further protocols, analytics,
 > a dashboard and distributed deployment are planned; see the
 > [roadmap](docs/roadmap.md). Only features described as implemented below exist.
@@ -25,7 +25,7 @@ means writing protocol behaviour, not infrastructure.
   used for amplification. TLS is supported on TCP.
 - **Sessions.** Every interaction belongs to a session with a stable id, and every
   event carries the session's context.
-- **Event pipeline.** A versioned, validated event schema with 16 event types. Events
+- **Event pipeline.** A versioned, validated event schema with 17 event types. Events
   go through a non-blocking bounded queue with de-duplication, enrichment, batching
   and retries. They are delivered to console, JSON Lines and SQLite sinks.
 - **HTTP honeypot** (interaction levels 1 and 2):
@@ -46,6 +46,10 @@ means writing protocol behaviour, not infrastructure.
   simulated shell.
 - **FTP honeypot** (levels 2 and 3): looks like vsftpd, with passive transfers,
   upload recording and FTP bounce detection. Active mode is refused.
+- **SMTP honeypot** (level 2): looks like Postfix, with `STARTTLS` and `AUTH`. It
+  records logins, commands and every message (headers, text preview, links and
+  attachment hashes), and recognises open relay tests, mailbox harvesting and
+  attacks on Exim and on `STARTTLS`. It never delivers or forwards anything.
 - **DNS honeypot** (level 2): an authoritative-only server over UDP and TCP that
   records queries and recognises zone transfers, fingerprinting and open resolver
   probes. It never recurses, and its UDP replies are bounded against amplification.
@@ -147,6 +151,7 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [SSH honeypot](docs/protocols/ssh.md) | Authentication capture, sessions and host keys |
 | [Telnet honeypot](docs/protocols/telnet.md) | Login capture and terminal handling |
 | [FTP honeypot](docs/protocols/ftp.md) | Logins, transfers and attack detection |
+| [SMTP honeypot](docs/protocols/smtp.md) | Logins, messages, relay tests and attack detection |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
