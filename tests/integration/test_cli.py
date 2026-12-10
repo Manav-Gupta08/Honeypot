@@ -73,6 +73,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
         "mysql",
         "postgresql",
         "redis",
+        "smtp",
         "ssh",
         "telnet",
     ]
@@ -168,7 +169,7 @@ def test_events_list_filters(database: Path, capsys: pytest.CaptureFixture[str])
     assert [record["type"] for record in records] == ["session.started", "request.received"]
     record = records[1]
     assert record["source"]["ip"] == "198.51.100.7"
-    assert record["schema_version"] == "1.2"
+    assert record["schema_version"] == "1.3"
 
 
 def test_events_list_reads_database_from_config(
