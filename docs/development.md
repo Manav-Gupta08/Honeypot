@@ -52,10 +52,12 @@ src/honeypot/
     http/          HTTP honeypot plugin, server, profiles
   deception/system/, deception/shell/
                    simulated filesystem and shell
-  deception/remote/  SSH, Telnet and FTP honeypots
+  deception/remote/  SSH, Telnet, FTP, RDP and VNC honeypots
   deception/mail/  SMTP, POP3 and IMAP honeypots, decoy mailboxes, message parsing
   deception/files/smb/
-                   SMB honeypot: SMB2, NTLM, DCE/RPC and the share trees
+                   SMB honeypot: SMB2, DCE/RPC and the share trees
+  deception/ntlm.py, deception/windows.py
+                   NTLM and SPNEGO, and the imitated Windows host, for SMB and RDP
   deception/infrastructure/
                    DNS honeypot
   deception/database/

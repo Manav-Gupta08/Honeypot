@@ -231,6 +231,8 @@ Plugins in this repository share helpers that third-party plugins may use as wel
 | `honeypot.deception.web.http.server` | `HTTPServer`, the request loop of the HTTP honeypot. A subclass answers parsed requests in `handle()`; parsing, limits, keep-alive and `request.received` events are done for it. The Elasticsearch honeypot is built on it. |
 | `honeypot.deception.database.common` | For decoys that keep data: `SourceStates`, which keeps per-source state for a bounded number of sources, `Quota`, which bounds what one source may add, `record_query` and `record_client`, and `candidate_passwords` and `login_allowed` for protocols that hash passwords on the client. |
 | `honeypot.deception.database.keys` | `server_tls_context`, which generates a certificate, or loads one kept in a directory, for a TLS server context. |
+| `honeypot.deception.ntlm` | The server side of an NTLM login, as used by the SMB and RDP honeypots: `unwrap` finds the NTLM message in a raw or SPNEGO token, `build_challenge` answers a `NEGOTIATE`, and `parse_authenticate` reads the answer, which can be checked against a password and written in hashcat's format. `spnego_response` wraps a reply in SPNEGO. |
+| `honeypot.deception.windows` | `WindowsHostSettings`, the settings that name an imitated Windows host and its version, with `identity()` for NTLM challenges, and `now_filetime` for Windows timestamps. |
 
 ## Security requirements for plugins
 

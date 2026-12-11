@@ -46,9 +46,10 @@ complexity, failure modes and debugging cost before there is a need for them.
           +--------------v------+   +--------v-----------------------------+
           | Plugin registry     |   | Plugin instances (deception/)        |
           | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, SMTP, POP3, |
-          | discovery,          |   |  IMAP, SMB, DNS, MySQL, PostgreSQL,  |
-          | validation, order   |   |  Redis, MongoDB, Elasticsearch       |
-          +---------------------+   |  built on NetworkHoneypot            |
+          | discovery,          |   |  IMAP, SMB, RDP, VNC, DNS, MySQL,    |
+          | validation, order   |   |  PostgreSQL, Redis, MongoDB,         |
+          +---------------------+   |  Elasticsearch                       |
+                                    |  built on NetworkHoneypot            |
                                     +--------+-----------------------------+
                                              | PluginContext (restricted)
                                              v
@@ -90,9 +91,11 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.deception.system` | System profiles and the in-memory filesystem |
 | `honeypot.deception.shell` | Shell parser, interpreter and commands of the simulated system |
 | `honeypot.deception.auth` | Credential rules and login recording, shared by every honeypot that accepts logins |
-| `honeypot.deception.remote` | SSH, Telnet and FTP honeypots |
+| `honeypot.deception.remote` | SSH, Telnet, FTP, RDP and VNC honeypots |
 | `honeypot.deception.mail` | The SMTP, POP3 and IMAP honeypots, the decoy mailboxes and the message summaries mail honeypots record |
-| `honeypot.deception.files` | The SMB honeypot: SMB2, NTLM and SPNEGO, DCE/RPC for the server service, and the per-connection share trees |
+| `honeypot.deception.files` | The SMB honeypot: SMB2, DCE/RPC for the server service, and the per-connection share trees |
+| `honeypot.deception.ntlm` | NTLM and SPNEGO messages as a server sees them, shared by the SMB and RDP honeypots |
+| `honeypot.deception.windows` | The names, version and clock of the imitated Windows host, shared by the SMB and RDP honeypots |
 | `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
 | `honeypot.deception.database` | The database honeypots: per-source state and quotas, an SQL lexer, parser and engine shared by MySQL and PostgreSQL, each protocol's codec and commands, SCRAM and generated TLS certificates |
 | `honeypot.cli` | Command-line interface |
@@ -267,8 +270,10 @@ password only when one matches.
 *Consequence:* passwords outside that list are recorded as null for MySQL's native
 authentication, PostgreSQL's `md5` and `scram-sha-256`, and MongoDB's SCRAM. The
 MySQL and PostgreSQL decoys can instead ask for clear-text passwords, which records
-all of them. The SMB honeypot checks NTLMv2 answers the same way and also records
-every answer as a hash in hashcat's format, which can be cracked offline.
+all of them. The SMB and RDP honeypots check NTLMv2 answers the same way and also
+record every answer as a hash in hashcat's format, which can be cracked offline. The
+VNC honeypot checks answers against the rules' passwords and common passwords, and
+records them in John the Ripper's format.
 
 **D20. SMB without signing, as guest sessions.** The SMB honeypot implements SMB 2.0.2
 and 2.1, NTLM and the server service of DCE/RPC itself, like the database protocols.
@@ -279,12 +284,22 @@ SMB1 and SMB 3 are not offered.
 the shares. Recent Windows clients refuse guest sessions and unsigned traffic, so
 they stop after the login, which is still recorded.
 
+**D21. RDP stops at the login.** The RDP honeypot implements the connection request,
+TLS and CredSSP, which carries the NTLM login of Network Level Authentication, and
+refuses every login. CredSSP sends the password only after NTLM succeeds, which needs
+the password the honeypot does not know, and a desktop session would need the rest
+of RDP: MCS, licensing, capabilities and graphics.
+*Consequence:* every NLA login is recorded with its hash, and clients without NLA
+are recorded up to the settings they send, which is where BlueKeep scans show. No
+client ever sees a desktop. VNC, whose logins the honeypot can accept, shows a
+plain desktop instead.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
 |---|---|---|
 | 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
-| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop) |
 | 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP) |
 | 4 | Disposable, isolated real environment | Planned |
 
@@ -300,13 +315,15 @@ intelligence layer:
 - **Control plane:** a management API with authentication, role-based access control
   and audit logging; plugin and deployment management. *Planned.*
 - **Deception plane:**
-  - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, POP3, IMAP, SMB and more),
+  - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, POP3, IMAP, SMB, RDP, VNC and
+    more),
   - database, IoT, industrial control system and cloud decoys,
   - malware collection,
   - client honeypots.
 
-  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, DNS and the MySQL, PostgreSQL, Redis,
-  MongoDB and Elasticsearch decoys implemented; the rest planned.*
+  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, DNS and the MySQL,
+  PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented; the rest
+  planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*
 - **Intelligence:**
