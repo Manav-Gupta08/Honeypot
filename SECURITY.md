@@ -52,20 +52,24 @@ These properties are enforced in code and covered by automated tests.
   file functions work on files that exist only in memory. A mail message is parsed
   by the standard library and summarised; its attachments are hashed and never
   opened. The POP3 and IMAP decoy mailboxes are built from the configuration, never
-  from client input, and `APPEND` is refused.
+  from client input, and `APPEND` is refused. The SMB honeypot refuses every RPC
+  interface but the server service, which only lists the configured shares, so the
+  service control manager, task scheduler and registry are never reached.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
   `wget`, `curl` and the other network commands of the simulated shell only pretend.
   FTP active mode and SSH port forwarding are refused, the SMTP honeypot never
   delivers, relays or bounces a message (even as an open relay), the DNS honeypot never
-  forwards a query, and Redis replication and `MIGRATE` connect to nothing. Plugins must declare outbound network needs in their metadata,
+  forwards a query, Redis replication and `MIGRATE` connect to nothing, and SMB
+  paths that name other hosts are served from the local decoy shares. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
 - **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
   and name, an HTTP request keeps a bounded preview of its body, and an email message
   keeps its headers, a bounded text preview, its links and a hash of each attachment. File content is
   never written to disk. Files sent over SSH or FTP are kept
   in the session's in-memory filesystem, within a per-session quota, and discarded
-  when the connection ends.
+  when the connection ends. Files sent over SMB are kept in the connection's copy of
+  the shares in the same way.
 - **Bounded resources.** Each listener enforces limits on:
   - total connections,
   - connections per source,
@@ -79,7 +83,9 @@ These properties are enforced in code and covered by automated tests.
   argument sizes, nesting depth, the rows a query may examine and `SLEEP()`; each
   source address may add only `storage_quota_bytes` of data, and only
   `max_tracked_sources` sources are remembered. The set of tracked sources is
-  bounded and fails closed when full. The event queue is bounded: when it is full,
+  bounded and fails closed when full. The SMB honeypot bounds message size,
+  compounded requests and RPC requests, and each connection may add only
+  `max_upload_bytes` and `max_files` to its shares. The event queue is bounded: when it is full,
   events are dropped and counted, and the services keep working.
 - **No reflection amplification.** UDP replies are capped at a configurable multiple
   of the request size. The DNS honeypot sends a truncated reply, or none, when a full
@@ -90,8 +96,8 @@ These properties are enforced in code and covered by automated tests.
   or a text log line: control characters, Unicode line separators and bidirectional
   overrides. JSON output is ASCII-only, one record per line.
 - **Strict configuration.** Unknown keys, duplicate YAML keys and invalid values are
-  rejected before anything starts. Profile files cannot reference paths outside their
-  directory.
+  rejected before anything starts, and so are two listeners on the same address,
+  port and transport. Profile files cannot reference paths outside their directory.
 - **Failure isolation.** An exception in a connection handler ends only that session.
   A plugin that fails to start does not stop the others.
 - **Restricted plugin access.** A plugin receives a context object that can create
@@ -115,8 +121,8 @@ The code cannot enforce everything. When deploying:
 4. **Keep management private.** Do not expose the status file, event files or
    database through the decoy interfaces or to the internet.
 5. **Protect captured data.** Captured credentials are real secrets that belong to
-   someone. Restrict access, define a retention period and comply with applicable
-   law.
+   someone, and the NTLM hashes the SMB honeypot records can be cracked to recover
+   them. Restrict access, define a retention period and comply with applicable law.
 6. **Use real certificates carefully.** Never reuse a production private key for a
    decoy TLS listener, database certificate or SSH host key.
 7. **Keep SSH host keys private.** Store `host_key_directory` outside anything a decoy
@@ -131,3 +137,6 @@ The code cannot enforce everything. When deploying:
   audit logging of operator actions are not implemented. They are on the roadmap.
 - A determined adversary can fingerprint any emulated service. Profiles reduce
   obvious differences but cannot remove all of them.
+- The SMB honeypot speaks neither SMB1 nor SMB 3, never signs, and makes every
+  accepted login a guest session. Recent Windows clients therefore refuse to open its
+  shares, although their logins are still recorded.

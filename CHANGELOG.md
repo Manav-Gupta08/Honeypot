@@ -26,8 +26,17 @@ All notable changes to this project are documented in this file. The format foll
   capture, `STLS` and `STARTTLS`, and decoy mailboxes with listing, search, fetch and
   flags for the logins the credential rules accept. Each message a client reads is
   recorded as a download. Changes to a mailbox last for the connection only.
-- Event schema 1.3: the `email.received` event. Events of versions 1.0 to 1.2 are
-  still read.
+- SMB honeypot that looks like a Windows Server 2008 R2 file server speaking SMB
+  2.0.2 and 2.1: NTLM login capture with the answers recorded in hashcat's formats
+  and common passwords recovered, decoy shares that clients can browse, read, upload
+  to, rename and delete in, with changes kept for the connection only, named pipes
+  and share listing over the server service. It records file transfers and RPC
+  interface binds, and recognises share enumeration and binds to the service control
+  manager, the task schedulers, and the user and registry interfaces. SMB1-only
+  clients are recorded and disconnected.
+- Event schema 1.3: the `email.received` event, and the `domain`, `workstation` and
+  `credential_hash` fields of `authentication.attempt`. Events of versions 1.0 to 1.2
+  are still read.
 - DNS honeypot over UDP and TCP: authoritative answers for configured zones with
   wildcards, CNAME chains, negative answers and EDNS. It refuses recursion and zone
   transfers, recognises fingerprinting and open resolver probes, and truncates or
@@ -84,6 +93,12 @@ All notable changes to this project are documented in this file. The format foll
   the Elasticsearch honeypot, build on.
 - Login recording moved next to the credential rules, in a module shared by every
   honeypot that accepts logins. Logins name the database they target.
+- Configurations in which two listeners would use the same address, port and
+  transport are refused when they are validated, instead of failing at start.
+- `honeypot run PLUGIN --listen` sets the address of the plugin's first protocol
+  only when the plugin has two protocols on the same transport, such as SMB.
+- The console shows the domain of a login when there is one.
+- smbprotocol is a development dependency, for the SMB integration tests.
 
 ## [0.1.0]
 

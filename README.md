@@ -9,7 +9,7 @@ limiting, sessions, health reporting and event delivery. Adding a service theref
 means writing protocol behaviour, not infrastructure.
 
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
-> SSH, Telnet, FTP, SMTP, POP3, IMAP, DNS, MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are
+> SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, DNS, MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are
 > implemented and tested. Further protocols, analytics,
 > a dashboard and distributed deployment are planned; see the
 > [roadmap](docs/roadmap.md). Only features described as implemented below exist.
@@ -54,6 +54,12 @@ means writing protocol behaviour, not infrastructure.
   (`USER`/`PASS`, `AUTH` and `LOGIN`) and commands, and give the logins you allow a
   mailbox of decoy messages that clients can list, search, read and flag. Each message
   read is recorded. Changes last for the connection only.
+- **SMB honeypot** (level 2): a Windows file server speaking SMB 2.0.2 and 2.1. It
+  records NTLM logins as hashes in hashcat's format and gives the logins you allow
+  decoy shares to browse, read and upload to. It records file transfers, named pipes
+  and RPC interfaces, and recognises share enumeration and binds to the service
+  control manager, the task scheduler and the user and registry interfaces. Changes
+  last for the connection only.
 - **DNS honeypot** (level 2): an authoritative-only server over UDP and TCP that
   records queries and recognises zone transfers, fingerprinting and open resolver
   probes. It never recurses, and its UDP replies are bounded against amplification.
@@ -84,10 +90,10 @@ means writing protocol behaviour, not infrastructure.
 - **Container image** that runs as a non-root user on a read-only filesystem.
 
 Nothing an attacker sends is executed, fetched, resolved or stored as a file. Uploads
-are recorded as a hash and a short preview. Files sent over SSH or FTP are kept in
-the session's in-memory filesystem until the connection ends, never on disk. The
-database honeypots keep their data in memory: scripts, programs and libraries they
-are asked to run are recorded and never run.
+are recorded as a hash and a short preview. Files sent over SSH, FTP or SMB are kept
+in memory until the connection ends, never on disk. The database honeypots keep
+their data in memory: scripts, programs and libraries they are asked to run are
+recorded and never run.
 
 ## Quick start
 
@@ -158,6 +164,7 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [SMTP honeypot](docs/protocols/smtp.md) | Logins, messages, relay tests and attack detection |
 | [POP3 honeypot](docs/protocols/pop3.md) | Logins, decoy mailboxes and `STLS` |
 | [IMAP honeypot](docs/protocols/imap.md) | Logins, mailboxes, search and fetch |
+| [SMB honeypot](docs/protocols/smb.md) | NTLM logins, shares, file transfers and RPC |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
