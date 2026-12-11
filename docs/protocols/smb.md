@@ -87,9 +87,10 @@ deletes lasts until the connection ends and is never written to disk.
   connection is closed, as by a server with SMB1 turned off. Any other SMB1 message
   is recorded with the same reason and closes the connection.
 - **NetBIOS.** A session request is accepted on either port. Keep-alives are ignored.
-- **Logins.** Only NTLM is offered, inside SPNEGO or on its own; Kerberos is not. The
-  challenge names the configured domain, computer and DNS names and Windows version.
-  See [logins](#logins).
+- **Logins.** Only NTLM is offered, inside SPNEGO or on its own; Kerberos is not. A
+  client whose first token is for Kerberos, but that lists NTLM, is asked to use NTLM
+  instead. The challenge names the configured domain, computer and DNS names and
+  Windows version. See [logins](#logins).
 - **Shares.** `TREE_CONNECT` to `IPC$` or a configured share succeeds, whatever host
   the path names; other names are answered `STATUS_BAD_NETWORK_NAME`. An anonymous
   session gets `STATUS_ACCESS_DENIED` for every configured share. Read-only shares
