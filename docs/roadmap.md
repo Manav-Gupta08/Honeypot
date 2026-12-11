@@ -111,12 +111,18 @@ protocol-aware behaviour and pass protocol and integration tests.
       relay and mailbox probe detection, Exim, `STARTTLS` and smuggling detection
 - [x] Event schema 1.3: the `email.received` event
 - [x] POP3 and IMAP with decoy mailboxes and read recording
-- [ ] SMB
+- [x] SMB 2.0.2 and 2.1: NTLM login capture with crackable hashes, decoy shares with
+      per-connection changes, file transfer recording, named pipes, share listing
+      over RPC, and detection of service control, scheduler, user and registry
+      interface binds
+- [x] Event schema 1.3: the `domain`, `workstation` and `credential_hash` fields of
+      `authentication.attempt`
 - [ ] RDP and VNC authentication capture
 
 ### Later phases
 
-- [ ] Phase 5: SMTP, IMAP and POP3 (done); SMB; RDP and VNC authentication capture
+- [ ] Phase 5: SMTP, IMAP and POP3 (done); SMB (done); RDP and VNC authentication
+      capture
 - [ ] Phase 6: MQTT, CoAP, UPnP; device web interfaces
 - [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
 - [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
