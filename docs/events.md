@@ -66,24 +66,29 @@ Field notes:
   `json`, `xmlrpc` or `http-basic` (HTTP, Elasticsearch), `md5` or `scram-sha-256`
   (PostgreSQL), `scram-sha-1` or `scram-sha-256` (MongoDB), and
   `mysql_native_password` or `mysql_clear_password` (MySQL), `plain` or `login`
-  (SMTP, POP3, IMAP), and `ntlmv2`, `ntlmv1` or `anonymous` (SMB).
+  (SMTP, POP3, IMAP), `ntlmv2`, `ntlmv1` or `anonymous` (SMB, RDP), and `vnc` or
+  `none` (VNC).
 - `password` is null when the client proved knowledge of a password without
-  sending it, as hashed database logins do, and the password was not among the
-  ones the decoy checked. See [database logins](#database-logins).
+  sending it, as hashed database logins, NTLM and VNC authentication do, and the
+  password was not among the ones the decoy checked. See [database
+  logins](#database-logins).
 - `target` is the database a database client logs in to, when it names one.
 - `key_fingerprint` is the SHA256 fingerprint of an offered SSH public key, in the
   format `ssh-keygen -l` prints.
-- `domain` and `workstation` are the Windows domain and computer name an SMB client
-  logs in with.
+- `domain` and `workstation` are the Windows domain and computer name an SMB or RDP
+  client logs in with.
 - `credential_hash` is what a client sent instead of a password, in a format password
-  crackers read. SMB records NTLM answers in the formats of hashcat modes 5600 and
-  5500. See [SMB logins](protocols/smb.md#logins).
+  crackers read. SMB and RDP record NTLM answers in the formats of hashcat modes 5600
+  and 5500, and VNC records the challenge and answer in the format of John the
+  Ripper's `vnc` mode. See [SMB logins](protocols/smb.md#logins), [RDP
+  logins](protocols/rdp.md#logins) and [VNC logins](protocols/vnc.md#logins).
 - `prompt` is set when a command line was typed in answer to a prompt, such as
   `New password:`, rather than at the shell prompt. Such lines may hold passwords.
 - `client.identified` records what a client says about itself: once per SSH
   connection with the client's version line as `detail`, the client metadata that
-  MySQL, PostgreSQL and MongoDB clients send, and once per SMB connection the Windows
-  version in the client's NTLM messages.
+  MySQL, PostgreSQL and MongoDB clients send, once per SMB or RDP connection the
+  Windows version in the client's NTLM messages, the build and settings an RDP client
+  sends without NLA, and the version line of a VNC client.
 - `query.received` is described in [the DNS honeypot](protocols/dns.md#events).
 - `database.query` is described [below](#database-queries).
 - `email.received` is described [below](#email-messages).
@@ -165,6 +170,8 @@ delivered in the order they were emitted.
 | `ssh:scp` | SSH | A file received through `scp`. |
 | `ssh:forwarding` | SSH | A refused port forwarding request. |
 | `dns:<kind>` | DNS | Notable queries and replies, for example `dns:zone-transfer` or `dns:truncated`. See [DNS tags](protocols/dns.md#events). |
+| `vnc:keyboard` | VNC | A line typed on the desktop. See [what is recorded](protocols/vnc.md#what-is-recorded). |
+| `vnc:clipboard` | VNC | Text put on the clipboard. |
 | `database:<kind>` | Database decoys | What a `database.query` did: `read`, `write`, `destruction`, `administration`, `configuration`, `execution`, `file-access`, `recon` or `replication`. |
 
 ## Example
