@@ -76,11 +76,13 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
         "mysql",
         "pop3",
         "postgresql",
+        "rdp",
         "redis",
         "smb",
         "smtp",
         "ssh",
         "telnet",
+        "vnc",
     ]
     assert "http/tcp:8080" in rows["http"]
     assert "postgresql/tcp:5432" in rows["postgresql"]
