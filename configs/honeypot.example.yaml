@@ -234,6 +234,35 @@ honeypots:
       #     directories: [Scans]
       #     files: {"readme.txt": "Scans are saved in the Scans folder."}
 
+  # RDP server that looks like Windows Server 2019. It records the username in the
+  # connection cookie, the settings the client sends and, for clients that use
+  # Network Level Authentication, the NTLM answer in a form password crackers read.
+  # No login succeeds.
+  - plugin: rdp
+    name: rdp
+    listen:
+      - host: 127.0.0.1
+        port: 3389
+    settings:
+      netbios_name: APPSRV01
+      netbios_domain: CORP
+      dns_domain: corp.example.com
+      require_nla: false             # true refuses clients without NLA, as Windows does
+      # key_directory: /var/lib/honeypot/tls
+
+  # VNC server. Passwords are recorded with the challenge and answer in a form John
+  # the Ripper reads. A password that a credential rule accepts opens an empty
+  # desktop, where keystrokes and pasted text are recorded.
+  - plugin: vnc
+    name: vnc
+    listen:
+      - host: 127.0.0.1
+        port: 5900
+    settings:
+      authentication: vnc            # none: an open server that asks for no password
+      credentials: []                # VNC has no usernames: {username: "*", password: "..."}
+      desktop_name: ubuntu:1
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns
