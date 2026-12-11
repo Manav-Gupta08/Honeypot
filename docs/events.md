@@ -43,7 +43,7 @@ first 100.
 | `session.ended` | A session closes | `reason`, `duration_seconds`, `event_count` |
 | `connection.opened` | A TCP connection is accepted | `tls` (boolean) |
 | `connection.closed` | A TCP connection ends | `reason`, `duration_seconds`, `bytes_received`, `bytes_sent` |
-| `authentication.attempt` | Credentials are submitted | `method`, `username`, `password` (nullable), `target` (nullable), `key_fingerprint` (nullable) |
+| `authentication.attempt` | Credentials are submitted | `method`, `username`, `password` (nullable), `target` (nullable), `key_fingerprint` (nullable), `domain` (nullable), `workstation` (nullable), `credential_hash` (nullable) |
 | `authentication.success` | A simulated login is accepted | `method`, `username` |
 | `command.executed` | A command is submitted to a simulated system | `command`, `working_directory` (nullable), `prompt` (nullable) |
 | `request.received` | An application request is parsed | `method`, `target`, `path`, `query`, `http_version`, `host`, `user_agent`, `headers` (list of `[name, value]`), `body_size`, `body_sha256`, `body_preview`, `body_truncated` |
@@ -65,18 +65,25 @@ Field notes:
   `password` (SSH, Telnet, FTP, POP3, IMAP, Redis, PostgreSQL), `publickey` (SSH), `form`,
   `json`, `xmlrpc` or `http-basic` (HTTP, Elasticsearch), `md5` or `scram-sha-256`
   (PostgreSQL), `scram-sha-1` or `scram-sha-256` (MongoDB), and
-  `mysql_native_password` or `mysql_clear_password` (MySQL), and `plain` or `login`
-  (SMTP, POP3, IMAP).
+  `mysql_native_password` or `mysql_clear_password` (MySQL), `plain` or `login`
+  (SMTP, POP3, IMAP), and `ntlmv2`, `ntlmv1` or `anonymous` (SMB).
 - `password` is null when the client proved knowledge of a password without
   sending it, as hashed database logins do, and the password was not among the
   ones the decoy checked. See [database logins](#database-logins).
 - `target` is the database a database client logs in to, when it names one.
 - `key_fingerprint` is the SHA256 fingerprint of an offered SSH public key, in the
   format `ssh-keygen -l` prints.
+- `domain` and `workstation` are the Windows domain and computer name an SMB client
+  logs in with.
+- `credential_hash` is what a client sent instead of a password, in a format password
+  crackers read. SMB records NTLM answers in the formats of hashcat modes 5600 and
+  5500. See [SMB logins](protocols/smb.md#logins).
 - `prompt` is set when a command line was typed in answer to a prompt, such as
   `New password:`, rather than at the shell prompt. Such lines may hold passwords.
-- `client.identified` is emitted once per SSH connection with the client's version
-  line as `detail`.
+- `client.identified` records what a client says about itself: once per SSH
+  connection with the client's version line as `detail`, the client metadata that
+  MySQL, PostgreSQL and MongoDB clients send, and once per SMB connection the Windows
+  version in the client's NTLM messages.
 - `query.received` is described in [the DNS honeypot](protocols/dns.md#events).
 - `database.query` is described [below](#database-queries).
 - `email.received` is described [below](#email-messages).
