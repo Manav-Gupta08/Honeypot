@@ -144,6 +144,7 @@ No code from these projects is used in Honeypot.
 | Web | No | Basic | Basic | Basic | Credentials | Via components | Profiles, credentials, attack classification | Broader profiles |
 | Email | Not listed | Not listed | Not listed | Not listed | Credentials | Via components | SMTP with message recording, POP3 and IMAP with decoy mailboxes | More mail behaviour |
 | File sharing (SMB) | No | Exploit emulation and payload capture | No | Through Samba | No | Via components | SMB 2 with NTLM hashes, decoy shares, transfer recording and RPC share listing | More SMB behaviour |
+| Remote desktop (RDP, VNC) | Not listed | Not listed | Not listed | Basic | Credentials | Via components | RDP with NTLM hashes and BlueKeep scan detection, VNC with password hashes, keystrokes and clipboard text | More remote desktop behaviour |
 | Databases | No | Selected | No | Selected | Credentials | Via components | MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch with per-source data and attack detection | More engines |
 | Industrial | No | No | Strong | No | No | Via Conpot | No | Phase 7 |
 | Malware capture | Downloads | Strong | No | No | No | Via components | Upload hashes only | Phase 9 |

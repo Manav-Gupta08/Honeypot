@@ -27,7 +27,7 @@ protocol-aware behaviour and pass protocol and integration tests.
 | 2 | Networking framework, connection manager, HTTP honeypot | Done |
 | 3 | SSH, Telnet, FTP and DNS | Done |
 | 4 | Database honeypots | Done |
-| 5 | Email, file-sharing and remote-management services | In progress |
+| 5 | Email, file-sharing and remote-management services | Done |
 | 6 | IoT and messaging protocols | Planned |
 | 7 | Industrial control systems | Planned |
 | 8 | Cloud and infrastructure deception | Planned |
@@ -105,7 +105,7 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] Enumeration of schemas, users, keys, indices and server information
 - [x] Event schema 1.2: database query events
 
-### Phase 5: email, file sharing and remote management (in progress)
+### Phase 5: email, file sharing and remote management
 
 - [x] SMTP: `AUTH`, `STARTTLS`, message recording with attachment hashes and links,
       relay and mailbox probe detection, Exim, `STARTTLS` and smuggling detection
@@ -117,12 +117,13 @@ protocol-aware behaviour and pass protocol and integration tests.
       interface binds
 - [x] Event schema 1.3: the `domain`, `workstation` and `credential_hash` fields of
       `authentication.attempt`
-- [ ] RDP and VNC authentication capture
+- [x] RDP: connection requests, NTLM login capture through CredSSP with crackable
+      hashes, client settings and BlueKeep scan detection
+- [x] VNC: password capture with crackable hashes, the authentication bypass, and an
+      empty desktop that records keystrokes and clipboard text
 
 ### Later phases
 
-- [ ] Phase 5: SMTP, IMAP and POP3 (done); SMB (done); RDP and VNC authentication
-      capture
 - [ ] Phase 6: MQTT, CoAP, UPnP; device web interfaces
 - [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
 - [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
