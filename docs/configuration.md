@@ -105,7 +105,7 @@ different names, addresses and settings.
 | `enabled` | boolean | `true` | Disabled instances are validated but not started. |
 | `listen` | list | see below | Addresses to listen on. |
 | `limits` | mapping | see below | Resource limits for this instance. |
-| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. See the settings of [HTTP](protocols/http.md#settings), [SSH](protocols/ssh.md#settings), [Telnet](protocols/telnet.md#settings), [FTP](protocols/ftp.md#settings), [SMTP](protocols/smtp.md#settings), [POP3](protocols/pop3.md#settings), [IMAP](protocols/imap.md#settings), [SMB](protocols/smb.md#settings), [DNS](protocols/dns.md#settings), [MySQL](protocols/mysql.md#settings), [PostgreSQL](protocols/postgresql.md#settings), [Redis](protocols/redis.md#settings), [MongoDB](protocols/mongodb.md#settings) and [Elasticsearch](protocols/elasticsearch.md#settings). |
+| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. See the settings of [HTTP](protocols/http.md#settings), [SSH](protocols/ssh.md#settings), [Telnet](protocols/telnet.md#settings), [FTP](protocols/ftp.md#settings), [SMTP](protocols/smtp.md#settings), [POP3](protocols/pop3.md#settings), [IMAP](protocols/imap.md#settings), [SMB](protocols/smb.md#settings), [RDP](protocols/rdp.md#settings), [VNC](protocols/vnc.md#settings), [DNS](protocols/dns.md#settings), [MySQL](protocols/mysql.md#settings), [PostgreSQL](protocols/postgresql.md#settings), [Redis](protocols/redis.md#settings), [MongoDB](protocols/mongodb.md#settings) and [Elasticsearch](protocols/elasticsearch.md#settings). |
 
 ### listen
 

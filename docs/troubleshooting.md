@@ -146,6 +146,33 @@
   `{username: "*", password: "*"}` to accept every login. See
   [SMB logins](protocols/smb.md#logins).
 
+**Remote Desktop clients cannot log in to the RDP honeypot**
+
+: The RDP honeypot refuses every login. Clients that use Network Level
+  Authentication report a failed logon; others report a connection error after
+  sending their settings. The username, the NTLM answer and the settings are still
+  recorded. See [RDP behaviour](protocols/rdp.md#behaviour).
+
+**Scanners report that the RDP honeypot does not require NLA**
+
+: `require_nla` is false by default, so that clients without NLA get as far as
+  sending their settings, where BlueKeep scans show. Set it to true to refuse them,
+  as Windows does by default.
+
+**VNC logins are refused, or recorded with a null password**
+
+: VNC clients never send the password. The honeypot records the challenge and answer
+  in `credential_hash` and records the password only when it is among the passwords
+  of the credential rules or the common passwords it checks. A login is accepted only
+  when a credential rule allows it: use `{username: "*", password: "*"}` to accept
+  every password. Only the first 8 characters of a password count. See [VNC
+  logins](protocols/vnc.md#logins).
+
+**A VNC viewer shows a screen of one colour**
+
+: That is the desktop: nothing on it reacts. What is typed on it and pasted to it is
+  recorded. See [what is recorded](protocols/vnc.md#what-is-recorded).
+
 **The MySQL client refuses to log in with `mysql_clear_password`**
 
 : Clients send clear-text passwords only when told to, for example with

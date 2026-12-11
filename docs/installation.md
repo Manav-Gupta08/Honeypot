@@ -46,9 +46,9 @@ The image:
 - runs `honeypot run --config /etc/honeypot/honeypot.yaml`,
 - serves the WordPress profile on port 8080, SSH on 2222, Telnet on 2323, FTP on
   2121 with passive ports 30000 to 30009, SMTP on 2525, POP3 on 2110, IMAP on 2143,
-  SMB on 2445 and 2139, DNS on 5053 over UDP and TCP, and MySQL,
-  PostgreSQL, Redis, Elasticsearch and MongoDB on their standard ports 3306, 5432,
-  6379, 9200 and 27017,
+  SMB on 2445 and 2139, DNS on 5053 over UDP and TCP, and RDP, VNC, MySQL,
+  PostgreSQL, Redis, Elasticsearch and MongoDB on their standard ports 3389, 5900,
+  3306, 5432, 6379, 9200 and 27017,
 - keeps all state in the `/var/lib/honeypot` volume.
 
 To use your own configuration, mount it over `/etc/honeypot/honeypot.yaml`. Any

@@ -45,9 +45,14 @@ Pure logic, without sockets:
   PostgreSQL dialects, and PostgreSQL's message codec, types and `COPY ... PROGRAM`
   shell,
 - the IMAP tokenizer and sequence sets, and decoy mailboxes,
-- SMB's NTLM messages (MD4 and NTLMv2 against the published test vectors, and
-  against an independent NTLM client), SPNEGO tokens, DCE/RPC binds, calls and
-  fragments, the share trees with their quotas and renames, wildcards and settings,
+- NTLM messages (MD4 and NTLMv2 against the published test vectors, and against an
+  independent NTLM client) and SPNEGO tokens, including those that offer Kerberos
+  first, and the settings of the imitated Windows host,
+- SMB's DCE/RPC binds, calls and fragments, the share trees with their quotas and
+  renames, wildcards and settings,
+- RDP's connection requests, client settings and CredSSP messages, including
+  malformed ones, and VNC's version negotiation, authentication answers, pixel
+  formats and keyboard handling,
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
@@ -87,7 +92,16 @@ Real sockets on loopback:
   hash verification and recovered passwords, browsing, reading, uploads, deletes and
   renames, read-only shares, the upload quota, anonymous sessions, share listing
   over the server service, refused RPC interfaces, SMB1 negotiation, NetBIOS session
-  requests and malformed messages.
+  requests, clients that offer Kerberos first and malformed messages.
+- **RDP honeypot** with raw packets, TLS and an independent NTLM client: connection
+  requests and cookies, NLA logins with hash verification and recovered passwords,
+  the logon failure code, SPNEGO and clients that offer Kerberos first, required NLA,
+  the settings of clients without NLA, BlueKeep scans, TLS handshake failures and
+  malformed messages.
+- **VNC honeypot** with raw packets and an independent DES implementation of VNC
+  authentication: logins, hashes and recovered passwords, protocol versions 3.3, 3.7
+  and 3.8, the authentication bypass, the open server, screen updates in RRE and raw
+  encoding, keystrokes, clipboard text and malformed messages.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -108,8 +122,9 @@ Real sockets on loopback:
   console, text logs, JSON Lines or command output unescaped.
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
-  commands in the simulated shell, and for SSH, FTP, DNS, mail and SMB sessions that
-  ask for forwarding, active mode, recursion, mail relaying or shares on other hosts.
+  commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP and VNC
+  sessions that ask for forwarding, active mode, recursion, mail relaying, shares or
+  servers on other hosts, or that type and paste commands that fetch URLs.
 
 ### End-to-end tests (`tests/end_to_end`)
 
