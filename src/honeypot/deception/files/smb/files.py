@@ -8,7 +8,6 @@ connection ends.
 import itertools
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 
 from honeypot.deception.files.smb.settings import ShareSettings
 from honeypot.deception.files.smb.status import (
@@ -25,19 +24,9 @@ FILE_ATTRIBUTE_READONLY = 0x01
 FILE_ATTRIBUTE_HIDDEN = 0x02
 FILE_ATTRIBUTE_DIRECTORY = 0x10
 FILE_ATTRIBUTE_ARCHIVE = 0x20
-_EPOCH_DIFFERENCE = 11_644_473_600
 _INVALID_PART = re.compile(r"[\x00-\x1f\"*/:<>?\\|]")
 MAX_NAME = 255
 MAX_DEPTH = 32
-
-
-def filetime(moment: datetime) -> int:
-    """A Windows FILETIME: 100-nanosecond intervals since 1601."""
-    return int((moment.timestamp() + _EPOCH_DIFFERENCE) * 10_000_000)
-
-
-def now_filetime() -> int:
-    return filetime(datetime.now(UTC))
 
 
 class PathError(Exception):

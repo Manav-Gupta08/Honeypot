@@ -7,10 +7,10 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from honeypot.deception import ntlm
 from honeypot.deception.auth import record_login
 from honeypot.deception.database.common import candidate_passwords, login_allowed
-from honeypot.deception.files.smb import ntlm
-from honeypot.deception.files.smb.files import Budget, ShareTree, now_filetime
+from honeypot.deception.files.smb.files import Budget, ShareTree
 from honeypot.deception.files.smb.rpc import Server, Share
 from honeypot.deception.files.smb.settings import SMBSettings
 from honeypot.deception.files.smb.status import (
@@ -19,6 +19,7 @@ from honeypot.deception.files.smb.status import (
     STATUS_MORE_PROCESSING_REQUIRED,
     STATUS_SUCCESS,
 )
+from honeypot.deception.windows import now_filetime
 from honeypot.sessions.manager import Session
 from honeypot.telemetry.events import EventType
 
@@ -144,6 +145,9 @@ class Authenticator:
             gss = ntlm.unwrap(token)
             if gss.spnego:
                 self.spnego = True
+            if gss.offers_ntlm_later:
+                out = ntlm.spnego_response(1, select_ntlm=True)
+                return LoginResult(STATUS_MORE_PROCESSING_REQUIRED, out)
             if gss.ntlm is None:
                 recorder.violation("smb_unsupported_mechanism")
                 return LoginResult(STATUS_LOGON_FAILURE, b"")
@@ -203,14 +207,8 @@ class Context:
         self.recorder = Recorder(session)
         self.server_guid = server_guid
         self.started = started
-        major, minor, build = settings.version_numbers
-        self.identity = ntlm.Identity(
-            netbios_domain=settings.netbios_domain.upper(),
-            netbios_computer=settings.netbios_name.upper(),
-            dns_domain=settings.dns_domain.lower(),
-            dns_computer=f"{settings.netbios_name.lower()}.{settings.dns_domain.lower()}",
-            version=ntlm.OSVersion(major, minor, build),
-        )
+        major, minor, _ = settings.version_numbers
+        self.identity = settings.identity()
         self.server = Server(
             name=settings.netbios_name.upper(),
             comment="",

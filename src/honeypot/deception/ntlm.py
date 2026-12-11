@@ -1,4 +1,6 @@
-"""NTLM authentication and the SPNEGO tokens that carry it, as an SMB server sees them.
+"""NTLM authentication and the SPNEGO tokens that carry it, as a server sees them.
+
+SMB and RDP (through CredSSP) carry the same messages.
 
 The honeypot issues an NTLM challenge and reads the client's answer. It never learns
 the password: an NTLMv2 answer is checked against candidate passwords and recorded in
@@ -160,6 +162,17 @@ class GSSToken:
     mechanisms: tuple[bytes, ...] = ()
     """DER-encoded OIDs the client offered, for an initial SPNEGO token."""
 
+    @property
+    def offers_ntlm_later(self) -> bool:
+        """An initial SPNEGO token without an NTLM message that lists NTLM: answer
+        with :func:`spnego_response` and ``select_ntlm`` to have the client start it."""
+        return self.ntlm is None and NTLMSSP_OID in self.mechanisms
+
+
+def _only_ntlm(token: bytes | None) -> bytes | None:
+    """The token if it is an NTLM message; a Kerberos or other token is not kept."""
+    return token if token is not None and token.startswith(SIGNATURE) else None
+
 
 def unwrap(token: bytes) -> GSSToken:
     """Find the NTLM message in a raw NTLM token or an SPNEGO token."""
@@ -185,14 +198,14 @@ def unwrap(token: bytes) -> GSSToken:
         inner = None
         if 0xA2 in fields:
             _, inner, _ = read_der(fields[0xA2])
-        return GSSToken(inner, spnego=True, mechanisms=tuple(mechanisms))
+        return GSSToken(_only_ntlm(inner), spnego=True, mechanisms=tuple(mechanisms))
     if tag == 0xA1:  # NegTokenResp
         _, sequence, _ = read_der(value)
         fields = _der_children(sequence)
         inner = None
         if 0xA2 in fields:
             _, inner, _ = read_der(fields[0xA2])
-        return GSSToken(inner, spnego=True)
+        return GSSToken(_only_ntlm(inner), spnego=True)
     raise NTLMError("unknown security token")
 
 
@@ -203,11 +216,17 @@ def negotiate_token() -> bytes:
     return der(0x60, SPNEGO_OID + der(0xA0, der(0x30, mech_types + hints)))
 
 
-def spnego_response(state: int, ntlm: bytes | None = None) -> bytes:
-    """A NegTokenResp: state 0 is accept-completed, 1 accept-incomplete, 2 reject."""
+def spnego_response(state: int, ntlm: bytes | None = None, *, select_ntlm: bool = False) -> bytes:
+    """A NegTokenResp: state 0 is accept-completed, 1 accept-incomplete, 2 reject.
+
+    ``select_ntlm`` names NTLM as the chosen mechanism without a token, which asks a
+    client whose first token was for another mechanism to start NTLM instead.
+    """
     fields = der(0xA0, der(0x0A, bytes([state])))
+    if ntlm is not None or select_ntlm:
+        fields += der(0xA1, NTLMSSP_OID)
     if ntlm is not None:
-        fields += der(0xA1, NTLMSSP_OID) + der(0xA2, der(0x04, ntlm))
+        fields += der(0xA2, der(0x04, ntlm))
     return der(0xA1, der(0x30, fields))
 
 

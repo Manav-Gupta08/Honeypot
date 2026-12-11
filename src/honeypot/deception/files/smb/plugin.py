@@ -6,9 +6,9 @@ turned off. Clients that offer SMB2 in an SMB1 negotiate are answered in SMB2.
 
 from honeypot.common.errors import PluginError
 from honeypot.deception.files.smb.common import Context, new_server_guid
-from honeypot.deception.files.smb.files import now_filetime
 from honeypot.deception.files.smb.settings import SMBSettings
 from honeypot.deception.files.smb.smb2 import MAX_SIZE, SMB2Handler
+from honeypot.deception.windows import now_filetime
 from honeypot.network.stream import IncompleteMessageError, StreamBuffer
 from honeypot.network.tcp import TCPConnection
 from honeypot.plugins.base import (

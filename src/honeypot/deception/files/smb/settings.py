@@ -8,10 +8,8 @@ from pydantic import Field, field_validator, model_validator
 from honeypot.config.models import StrictModel
 from honeypot.deception.auth import CredentialRule
 from honeypot.deception.remote.common import LoginSettings
+from honeypot.deception.windows import WindowsHostSettings
 
-NETBIOS_NAME = r"^[A-Za-z0-9][A-Za-z0-9-]{0,14}$"
-_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-DNS_NAME = rf"^{_LABEL}(?:\.{_LABEL}){{0,8}}$"
 SHARE_NAME = r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,78}\$?$"
 _PATH_PART = re.compile(r"^[^\\/:*?\"<>|\x00-\x1f]{1,255}$")
 MAX_FILE_CHARACTERS = 65_536
@@ -91,7 +89,10 @@ DEFAULT_SHARES: tuple[ShareSettings, ...] = (
 )
 
 
-class SMBSettings(LoginSettings):
+class SMBSettings(LoginSettings, WindowsHostSettings):
+    """The computer and domain names and Windows version come from
+    :class:`WindowsHostSettings`."""
+
     credentials: tuple[CredentialRule, ...] = Field(default=(), max_length=256)
     """Which logins succeed. Without any allow rule, credentials are only recorded."""
     failure_delay_seconds: float = Field(default=0.0, ge=0, le=10)
@@ -100,11 +101,6 @@ class SMBSettings(LoginSettings):
     """Failed logins allowed on one connection before it is closed."""
     allow_anonymous: bool = True
     """Accept anonymous (null session) logins. They may only connect to ``IPC$``."""
-    netbios_name: str = Field(default="FILESRV01", pattern=NETBIOS_NAME)
-    netbios_domain: str = Field(default="CORP", pattern=NETBIOS_NAME)
-    dns_domain: str = Field(default="corp.example.com", pattern=DNS_NAME, max_length=253)
-    os_version: str = Field(default="6.1.7601", pattern=r"^\d{1,3}\.\d{1,3}\.\d{1,5}$")
-    """Windows version in NTLM messages: major, minor and build."""
     shares: tuple[ShareSettings, ...] = Field(default=DEFAULT_SHARES, max_length=64)
     max_upload_bytes: int = Field(default=16 * 1024 * 1024, ge=0, le=256 * 1024 * 1024)
     """Most bytes one connection may write to files. Further writes are refused."""
@@ -118,16 +114,3 @@ class SMBSettings(LoginSettings):
         if len(names) != len(set(names)):
             raise ValueError("share names must be unique, ignoring case")
         return value
-
-    @field_validator("os_version")
-    @classmethod
-    def _version_in_range(cls, value: str) -> str:
-        major, minor, build = (int(part) for part in value.split("."))
-        if major > 255 or minor > 255 or build > 65535:
-            raise ValueError("major and minor must be at most 255, and build at most 65535")
-        return value
-
-    @property
-    def version_numbers(self) -> tuple[int, int, int]:
-        major, minor, build = (int(part) for part in self.os_version.split("."))
-        return major, minor, build

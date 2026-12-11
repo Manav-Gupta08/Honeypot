@@ -20,8 +20,8 @@ from smbprotocol.open import (
 from smbprotocol.session import Session
 from smbprotocol.tree import TreeConnect
 
-from honeypot.deception.files.smb.ntlm import ntlmv2_proof
 from honeypot.deception.files.smb.smb2 import HEADER
+from honeypot.deception.ntlm import ntlmv2_proof
 from honeypot.telemetry.events import EventType
 from tests.integration.conftest import PluginStarter, RunningPlugin
 
@@ -236,6 +236,61 @@ async def test_anonymous_login_reaches_only_ipc(smb: RunningPlugin) -> None:
     await smb.flush()
     (attempt,) = smb.events(EventType.AUTHENTICATION_ATTEMPT)
     assert (attempt.data["method"], attempt.data["username"]) == ("anonymous", "")
+
+
+def der(tag: int, value: bytes) -> bytes:
+    assert len(value) < 0x80
+    return bytes([tag, len(value)]) + value
+
+
+async def test_kerberos_first_client_is_asked_for_ntlm(smb: RunningPlugin) -> None:
+    kerberos = bytes.fromhex("06092a864886f712010202")
+    ntlm_oid = bytes.fromhex("060a2b06010401823702020a")
+    spnego_oid = bytes.fromhex("06062b0601050502")
+    ticket = der(0x60, kerberos + b"\x01\x00ticket")
+    init = der(0x30, der(0xA0, der(0x30, kerberos + ntlm_oid)) + der(0xA2, der(0x04, ticket)))
+    offer = der(0x60, spnego_oid + der(0xA0, init))
+
+    def answer(token: bytes) -> bytes:
+        return der(0xA1, der(0x30, der(0xA2, der(0x04, token))))
+
+    def setup(token: bytes) -> bytes:
+        return struct.pack("<HBBIIHHQ", 25, 0, 1, 0, 0, 64 + 24, len(token), 0) + token
+
+    def security_buffer(reply: bytes) -> bytes:
+        offset, length = struct.unpack_from("<HH", reply, 68)
+        return reply[offset : offset + length]
+
+    negotiate = struct.pack("<HHHHI16sQ", 36, 1, 1, 0, 0, bytes(16), 0) + struct.pack("<H", 0x0210)
+    ntlm_negotiate = b"NTLMSSP\x00" + struct.pack("<II", 1, 0x00000201) + bytes(16)
+    reader, writer = await asyncio.open_connection("127.0.0.1", smb.port())
+
+    async def send(message: bytes) -> bytes:
+        writer.write(len(message).to_bytes(4, "big") + message)
+        await writer.drain()
+        header = await asyncio.wait_for(reader.readexactly(4), 5)
+        return await reader.readexactly(int.from_bytes(header[1:], "big"))
+
+    await send(smb2(0, negotiate, message_id=0))
+    selection = await send(smb2(1, setup(offer), message_id=1))
+    assert struct.unpack_from("<I", selection, 8)[0] == 0xC0000016  # more processing required
+    assert ntlm_oid in security_buffer(selection)
+    assert b"NTLMSSP" not in security_buffer(selection)
+    session_id = struct.unpack_from("<Q", selection, 40)[0]
+    challenge = await send(
+        smb2(1, setup(answer(ntlm_negotiate)), message_id=2, session_id=session_id)
+    )
+    assert struct.unpack_from("<I", challenge, 8)[0] == 0xC0000016
+    assert security_buffer(challenge).startswith(b"\xa1")
+    assert b"NTLMSSP\x00\x02\x00\x00\x00" in security_buffer(challenge)
+    done = await send(
+        smb2(1, setup(answer(anonymous_authenticate())), message_id=3, session_id=session_id)
+    )
+    assert struct.unpack_from("<I", done, 8)[0] == 0
+    writer.close()
+    await smb.flush()
+    (attempt,) = smb.events(EventType.AUTHENTICATION_ATTEMPT)
+    assert attempt.data["method"] == "anonymous"
 
 
 async def test_anonymous_login_can_be_refused(start_plugin: PluginStarter) -> None:

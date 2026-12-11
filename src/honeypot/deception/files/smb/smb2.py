@@ -9,14 +9,13 @@ import struct
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
-from honeypot.deception.files.smb import ntlm
+from honeypot.deception import ntlm
 from honeypot.deception.files.smb.common import Authenticator, Context, random_id
 from honeypot.deception.files.smb.files import (
     Node,
     PathError,
     QuotaError,
     ShareTree,
-    now_filetime,
     split_path,
     wildcard_match,
 )
@@ -49,6 +48,7 @@ from honeypot.deception.files.smb.status import (
     STATUS_SUCCESS,
     STATUS_USER_SESSION_DELETED,
 )
+from honeypot.deception.windows import now_filetime
 from honeypot.telemetry.events import EventType
 
 PROTOCOL = b"\xfeSMB"
