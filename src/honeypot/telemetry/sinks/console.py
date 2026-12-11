@@ -20,6 +20,8 @@ def summarize(event: Event) -> str:
             text = f"{data['method']} {data['target']}"
         case EventType.AUTHENTICATION_ATTEMPT:
             text = f"method={data['method']} username={data['username']!r}"
+            if data.get("domain") is not None:
+                text += f" domain={data['domain']!r}"
             if data.get("password") is not None:
                 text += f" password={data['password']!r}"
             if data.get("key_fingerprint") is not None:

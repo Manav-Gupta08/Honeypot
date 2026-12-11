@@ -53,14 +53,21 @@ def record_login(
     password: str | None = None,
     key_fingerprint: str | None = None,
     target: str | None = None,
+    domain: str | None = None,
+    workstation: str | None = None,
+    credential_hash: str | None = None,
     allowed: bool,
 ) -> None:
     """Emit ``authentication.attempt`` and, for an accepted login, ``authentication.success``."""
     data: dict[str, object] = {"method": method, "username": username, "password": password}
-    if target is not None:
-        data["target"] = target
-    if key_fingerprint is not None:
-        data["key_fingerprint"] = key_fingerprint
+    optional = {
+        "target": target,
+        "key_fingerprint": key_fingerprint,
+        "domain": domain,
+        "workstation": workstation,
+        "credential_hash": credential_hash,
+    }
+    data.update({key: value for key, value in optional.items() if value is not None})
     session.emit(EventType.AUTHENTICATION_ATTEMPT, data)
     if allowed:
         session.emit(EventType.AUTHENTICATION_SUCCESS, {"method": method, "username": username})

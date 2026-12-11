@@ -242,6 +242,9 @@ async def test_wordpress_login_capture(honeypot: Starter) -> None:
         "password": "S3cret!",
         "target": "/wp-login.php",
         "key_fingerprint": None,
+        "domain": None,
+        "workstation": None,
+        "credential_hash": None,
     }
     (received,) = running.events(EventType.REQUEST_RECEIVED)
     assert "tool:python-requests" in received.tags
@@ -361,6 +364,9 @@ async def test_api_gateway_json_login_capture(honeypot: Starter) -> None:
         "password": "Welcome1!",
         "target": "/api/v1/auth/login",
         "key_fingerprint": None,
+        "domain": None,
+        "workstation": None,
+        "credential_hash": None,
     }
 
 

@@ -191,6 +191,17 @@ def test_console_summaries_of_new_event_types() -> None:
         data={"method": "publickey", "username": "git", "key_fingerprint": "SHA256:abc"},
     )
     assert summarize(key) == "method=publickey username='git' key=SHA256:abc"
+    ntlm = make_event(
+        EventType.AUTHENTICATION_ATTEMPT,
+        data={
+            "method": "ntlmv2",
+            "username": "alice",
+            "domain": "CORP",
+            "workstation": "PC1",
+            "credential_hash": "alice::CORP:00:11:22",
+        },
+    )
+    assert summarize(ntlm) == "method=ntlmv2 username='alice' domain='CORP'"
     answer = make_event(
         EventType.COMMAND_EXECUTED, data={"command": "hunter2", "prompt": "New password:"}
     )

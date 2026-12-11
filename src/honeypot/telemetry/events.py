@@ -128,6 +128,9 @@ class AuthenticationAttemptData(_Payload):
     password: Text | None = None
     target: Text | None = None
     key_fingerprint: ShortText | None = None
+    domain: Text | None = None
+    workstation: Text | None = None
+    credential_hash: Text | None = None
 
 
 class AuthenticationSuccessData(_Payload):
