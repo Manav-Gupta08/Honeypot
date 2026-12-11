@@ -24,6 +24,7 @@ from honeypot.deception.mail.pop3 import plugin as pop3_plugin
 from honeypot.deception.mail.smtp import plugin as smtp_plugin
 from honeypot.deception.remote.ftp import plugin as ftp_plugin
 from honeypot.deception.remote.ssh import server as ssh_server
+from honeypot.deception.remote.vnc import rfb as vnc_rfb
 from honeypot.deception.shell import arithmetic, parser
 from honeypot.deception.shell import shell as shell_module
 from honeypot.deception.shell.commands import builtins
@@ -105,6 +106,7 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         smb_files,
         smb_rpc,
         smb_settings,
+        vnc_rfb,
     )
     for module in modules:
         for attribute, value in vars(module).items():
