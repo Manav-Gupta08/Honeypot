@@ -166,7 +166,12 @@ def _run_config(args: argparse.Namespace, registry: PluginRegistry) -> AppConfig
     listen: list[dict[str, Any]] = []
     if args.listen is not None:
         host, port = _parse_listen(args.listen)
-        listen.append({"host": host, "port": port})
+        entry: dict[str, Any] = {"host": host, "port": port}
+        protocols = registry.get(args.names[0]).metadata.protocols
+        first = protocols[0]
+        if sum(spec.transport is first.transport for spec in protocols) > 1:
+            entry["protocol"] = first.name  # such as SMB without NetBIOS: one port each
+        listen.append(entry)
     data = {
         "telemetry": {
             "sinks": [

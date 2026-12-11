@@ -223,3 +223,35 @@ def test_plan_rejects_unknown_listen_protocol(tmp_path: Path) -> None:
     )
     with pytest.raises(ConfigurationError, match="has no protocol 'other'"):
         registry.plan([instance], base_dir=tmp_path)
+
+
+def test_plan_rejects_two_listeners_on_one_port(tmp_path: Path) -> None:
+    registry = create_registry(include_entry_points=False)
+    both = HoneypotInstanceConfig(
+        plugin="smb", listen=(ListenConfig(port=2445), ListenConfig(port=2139))
+    )
+    with pytest.raises(ConfigurationError, match=r"both listen on 127\.0\.0\.1 port 2445/tcp"):
+        registry.plan([both], base_dir=tmp_path)
+    twice = [HoneypotInstanceConfig(plugin="http", name=name) for name in ("one", "two")]
+    with pytest.raises(ConfigurationError, match=r"'two' \(http\) and honeypot 'one' \(http\)"):
+        registry.plan(twice, base_dir=tmp_path)
+
+
+def test_plan_accepts_distinct_listeners(tmp_path: Path) -> None:
+    registry = create_registry(include_entry_points=False)
+    instances = [
+        HoneypotInstanceConfig(
+            plugin="smb",
+            listen=(
+                ListenConfig(port=2445, protocol="smb"),
+                ListenConfig(port=2139, protocol="netbios-ssn"),
+            ),
+        ),
+        HoneypotInstanceConfig(plugin="dns", listen=(ListenConfig(port=5053),)),
+        HoneypotInstanceConfig(plugin="http", name="a", listen=(ListenConfig(port=0),)),
+        HoneypotInstanceConfig(plugin="http", name="b", listen=(ListenConfig(port=0),)),
+        HoneypotInstanceConfig(
+            plugin="http", name="c", listen=(ListenConfig(host="0.0.0.0", port=2445),)
+        ),
+    ]
+    assert len(registry.plan(instances, base_dir=tmp_path)) == 5

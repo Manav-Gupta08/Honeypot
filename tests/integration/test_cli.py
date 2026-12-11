@@ -1,11 +1,13 @@
+import argparse
 import json
 import uuid
 from pathlib import Path
 
 import pytest
 
-from honeypot.cli import EXIT_FAILURE, EXIT_OK, EXIT_USAGE, main
+from honeypot.cli import EXIT_FAILURE, EXIT_OK, EXIT_USAGE, _run_config, main
 from honeypot.common.timeutil import format_timestamp, utc_now
+from honeypot.plugins.registry import create_registry
 from honeypot.storage.sqlite import SqliteStore
 from honeypot.telemetry.events import Endpoint, EventType
 from tests.helpers import make_event
@@ -75,6 +77,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
         "pop3",
         "postgresql",
         "redis",
+        "smb",
         "smtp",
         "ssh",
         "telnet",
@@ -136,6 +139,24 @@ def test_run_usage_errors(capsys: pytest.CaptureFixture[str]) -> None:
         main(["run", "http", "--listen", "nonsense"])
     assert exit_info.value.code == EXIT_USAGE
     assert "expected HOST:PORT" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("plugin", "protocols"),
+    [("smb", {"smb"}), ("dns", {"dns/udp", "dns/tcp"}), ("http", {"http"})],
+)
+def test_run_listen_sets_one_address(plugin: str, protocols: set[str]) -> None:
+    registry = create_registry(include_entry_points=False)
+    args = argparse.Namespace(config=None, names=[plugin], listen="127.0.0.1:4450")
+    config = _run_config(args, registry)
+    (planned,) = registry.plan(config.enabled_honeypots(), base_dir=config.base_dir)
+    served = {
+        f"{spec.name}/{spec.transport.value}" if plugin == "dns" else spec.name
+        for spec in planned.plugin.metadata.protocols
+        for entry in planned.config.listen
+        if entry.protocol in (None, spec.name) and entry.port == 4450
+    }
+    assert served == protocols
 
 
 def test_sessions_list_and_show(database: Path, capsys: pytest.CaptureFixture[str]) -> None:

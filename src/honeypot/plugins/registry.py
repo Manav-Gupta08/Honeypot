@@ -41,6 +41,7 @@ ENTRY_POINT_GROUP = "honeypot.plugins"
 BUILTIN_PLUGINS: tuple[str, ...] = (
     "honeypot.deception.web.http.plugin:HTTPHoneypot",
     "honeypot.deception.remote.ftp.plugin:FTPHoneypot",
+    "honeypot.deception.files.smb.plugin:SMBHoneypot",
     "honeypot.deception.mail.imap.plugin:IMAPHoneypot",
     "honeypot.deception.mail.pop3.plugin:POP3Honeypot",
     "honeypot.deception.mail.smtp.plugin:SMTPHoneypot",
@@ -229,6 +230,7 @@ class PluginRegistry:
                 plugin=plugin,
                 settings=self.validate_settings(instance, base_dir=base_dir),
             )
+        _check_addresses(planned)
         by_plugin: dict[str, list[str]] = {}
         for name, item in planned.items():
             by_plugin.setdefault(item.plugin.metadata.id, []).append(name)
@@ -248,6 +250,39 @@ class PluginRegistry:
         except CycleError as exc:
             raise ConfigurationError(f"circular plugin dependencies: {exc.args[1]}") from exc
         return [planned[name] for name in order]
+
+
+def _check_addresses(planned: dict[str, PlannedInstance]) -> None:
+    """Refuse two listeners on the same address, port and transport.
+
+    A listen entry without a protocol serves every protocol of its plugin, so a plugin
+    with two TCP protocols needs one entry per protocol. Port 0 picks a free port and
+    never clashes. Addresses are compared as written: 0.0.0.0 and 127.0.0.1 differ.
+    """
+    owners: dict[tuple[str, int, Transport], str] = {}
+    for name, item in planned.items():
+        if not issubclass(item.plugin, NetworkHoneypot):
+            continue  # only network honeypots open the listeners they are configured with
+        listen = item.config.listen
+        for spec in item.plugin.metadata.protocols:
+            ports = [
+                (entry.host, entry.port)
+                for entry in listen
+                if entry.protocol is None or entry.protocol == spec.name
+            ]
+            if not listen:
+                ports = [("127.0.0.1", spec.default_port)]
+            for host, port in ports:
+                key = (host, port, spec.transport)
+                if port == 0:
+                    continue
+                if key in owners:
+                    raise ConfigurationError(
+                        f"honeypot {name!r} ({spec.name}) and {owners[key]} both listen on "
+                        f"{host} port {port}/{spec.transport.value}; give each listen entry "
+                        f"its own port, and name its protocol if the plugin has several"
+                    )
+                owners[key] = f"honeypot {name!r} ({spec.name})"
 
 
 def _import_reference(reference: str) -> object:
