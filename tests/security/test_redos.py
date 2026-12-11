@@ -12,6 +12,9 @@ from typing import Any
 
 import pytest
 
+from honeypot.deception.files.smb import files as smb_files
+from honeypot.deception.files.smb import rpc as smb_rpc
+from honeypot.deception.files.smb import settings as smb_settings
 from honeypot.deception.infrastructure.dns import zone
 from honeypot.deception.mail import mailbox as mail_mailbox
 from honeypot.deception.mail import message as mail_message
@@ -99,6 +102,9 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         pop3_plugin,
         ssh_server,
         zone,
+        smb_files,
+        smb_rpc,
+        smb_settings,
     )
     for module in modules:
         for attribute, value in vars(module).items():

@@ -2,10 +2,22 @@
 
 import asyncio
 import socket
+import uuid
 from pathlib import Path
 from typing import Any
 
 import pytest
+from smbprotocol.connection import Connection
+from smbprotocol.open import (
+    CreateDisposition,
+    CreateOptions,
+    FileAttributes,
+    ImpersonationLevel,
+    Open,
+    ShareAccess,
+)
+from smbprotocol.session import Session
+from smbprotocol.tree import TreeConnect
 
 from honeypot.config.loader import parse_config
 from honeypot.core.engine import Engine
@@ -146,6 +158,11 @@ async def test_remote_and_dns_honeypots_make_no_outbound_connections(
                     "listen": loopback,
                     "settings": {"open_relay": True, "failure_delay_seconds": 0},
                 },
+                {
+                    "plugin": "smb",
+                    "listen": loopback,
+                    "settings": {"credentials": [{"username": "*"}]},
+                },
             ]
         },
         base_dir=tmp_path,
@@ -240,6 +257,31 @@ async def test_remote_and_dns_honeypots_make_no_outbound_connections(
             assert await asyncio.wait_for(mail_reader.read(), 5)
             mail_writer.close()
             await mail_writer.wait_closed()
+
+        # SMB: a share named on another host, and a file that points elsewhere.
+        def smb_session() -> None:
+            connection = Connection(
+                uuid.uuid4(), "127.0.0.1", ports["smb"]["tcp"], require_signing=False
+            )
+            connection.connect(timeout=5)
+            session = Session(connection, "a", "b", require_encryption=False, auth_protocol="ntlm")
+            session.connect()
+            share = TreeConnect(session, r"\\198.51.100.9\Public")
+            share.connect(require_secure_negotiate=False)
+            handle = Open(share, "evil.lnk")
+            handle.create(
+                ImpersonationLevel.Impersonation,
+                0x0012019F,
+                FileAttributes.FILE_ATTRIBUTE_NORMAL,
+                ShareAccess.FILE_SHARE_READ,
+                CreateDisposition.FILE_OVERWRITE_IF,
+                CreateOptions.FILE_NON_DIRECTORY_FILE,
+            )
+            handle.write(rb"\\203.0.113.9\share\icon.ico", 0)
+            handle.close()
+            connection.disconnect()
+
+        await asyncio.to_thread(smb_session)
 
         # DNS: recursive queries for names outside the served zones.
         for name in (b"\x08attacker\x07example\x00", b"\x03www\x06google\x03com\x00"):
