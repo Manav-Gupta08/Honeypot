@@ -54,14 +54,18 @@ These properties are enforced in code and covered by automated tests.
   opened. The POP3 and IMAP decoy mailboxes are built from the configuration, never
   from client input, and `APPEND` is refused. The SMB honeypot refuses every RPC
   interface but the server service, which only lists the configured shares, so the
-  service control manager, task scheduler and registry are never reached.
+  service control manager, task scheduler and registry are never reached. The RDP
+  honeypot refuses every login, so no desktop, drive or other channel is ever opened,
+  and the VNC desktop is a single colour on which keystrokes and clipboard text are
+  only recorded.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
   `wget`, `curl` and the other network commands of the simulated shell only pretend.
   FTP active mode and SSH port forwarding are refused, the SMTP honeypot never
   delivers, relays or bounces a message (even as an open relay), the DNS honeypot never
   forwards a query, Redis replication and `MIGRATE` connect to nothing, and SMB
-  paths that name other hosts are served from the local decoy shares. Plugins must declare outbound network needs in their metadata,
+  paths that name other hosts are served from the local decoy shares. An RDP routing
+  token that names another server is only recorded. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
 - **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
   and name, an HTTP request keeps a bounded preview of its body, and an email message
@@ -85,7 +89,8 @@ These properties are enforced in code and covered by automated tests.
   `max_tracked_sources` sources are remembered. The set of tracked sources is
   bounded and fails closed when full. The SMB honeypot bounds message size,
   compounded requests and RPC requests, and each connection may add only
-  `max_upload_bytes` and `max_files` to its shares. The event queue is bounded: when it is full,
+  `max_upload_bytes` and `max_files` to its shares. The RDP and VNC honeypots check
+  every length before reading and bound each message. The event queue is bounded: when it is full,
   events are dropped and counted, and the services keep working.
 - **No reflection amplification.** UDP replies are capped at a configurable multiple
   of the request size. The DNS honeypot sends a truncated reply, or none, when a full
@@ -121,8 +126,8 @@ The code cannot enforce everything. When deploying:
 4. **Keep management private.** Do not expose the status file, event files or
    database through the decoy interfaces or to the internet.
 5. **Protect captured data.** Captured credentials are real secrets that belong to
-   someone, and the NTLM hashes the SMB honeypot records can be cracked to recover
-   them. Restrict access, define a retention period and comply with applicable law.
+   someone, and the NTLM hashes the SMB and RDP honeypots record, and the VNC
+   answers, can be cracked to recover them. Restrict access, define a retention period and comply with applicable law.
 6. **Use real certificates carefully.** Never reuse a production private key for a
    decoy TLS listener, database certificate or SSH host key.
 7. **Keep SSH host keys private.** Store `host_key_directory` outside anything a decoy
@@ -140,3 +145,6 @@ The code cannot enforce everything. When deploying:
 - The SMB honeypot speaks neither SMB1 nor SMB 3, never signs, and makes every
   accepted login a guest session. Recent Windows clients therefore refuse to open its
   shares, although their logins are still recorded.
+- The RDP honeypot never completes a login and disconnects clients without Network
+  Level Authentication after their settings, so no client sees a desktop. The VNC
+  desktop never changes.

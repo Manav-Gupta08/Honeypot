@@ -34,6 +34,15 @@ All notable changes to this project are documented in this file. The format foll
   interface binds, and recognises share enumeration and binds to the service control
   manager, the task schedulers, and the user and registry interfaces. SMB1-only
   clients are recorded and disconnected.
+- RDP honeypot that looks like Windows Server 2019: it records connection requests
+  with their cookies and, through CredSSP, the NTLM answers of Network Level
+  Authentication in hashcat's formats, then refuses the login. Clients without NLA
+  are read up to their settings, and requests for the `MS_T120` channel are reported
+  as BlueKeep scans. NLA can be required, as on Windows.
+- VNC honeypot speaking RFB 3.3, 3.7 and 3.8: VNC authentication with the challenge
+  and answer recorded in John the Ripper's format and common passwords recovered, an
+  open-server mode, and detection of the RealVNC authentication bypass. Accepted
+  logins see an empty desktop, on which typed lines and clipboard text are recorded.
 - Event schema 1.3: the `email.received` event, and the `domain`, `workstation` and
   `credential_hash` fields of `authentication.attempt`. Events of versions 1.0 to 1.2
   are still read.
@@ -99,6 +108,10 @@ All notable changes to this project are documented in this file. The format foll
   only when the plugin has two protocols on the same transport, such as SMB.
 - The console shows the domain of a login when there is one.
 - smbprotocol is a development dependency, for the SMB integration tests.
+- NTLM and SPNEGO moved out of the SMB honeypot into a module shared with the RDP
+  honeypot, and the settings both use to describe the Windows host into another.
+- The SMB honeypot asks a client whose first login token is for Kerberos, but which
+  also offers NTLM, to use NTLM, where it used to refuse the login.
 
 ## [0.1.0]
 

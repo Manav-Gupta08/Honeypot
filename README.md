@@ -9,8 +9,8 @@ limiting, sessions, health reporting and event delivery. Adding a service theref
 means writing protocol behaviour, not infrastructure.
 
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
-> SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, DNS, MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are
-> implemented and tested. Further protocols, analytics,
+> SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, DNS, MySQL, PostgreSQL, Redis,
+> MongoDB and Elasticsearch are implemented and tested. Further protocols, analytics,
 > a dashboard and distributed deployment are planned; see the
 > [roadmap](docs/roadmap.md). Only features described as implemented below exist.
 
@@ -60,6 +60,13 @@ means writing protocol behaviour, not infrastructure.
   and RPC interfaces, and recognises share enumeration and binds to the service
   control manager, the task scheduler and the user and registry interfaces. Changes
   last for the connection only.
+- **RDP honeypot** (level 2): looks like Windows Server 2019. It records the username
+  a client connects with and, for clients using Network Level Authentication, the
+  NTLM answer as a hash in hashcat's format. Other clients are read up to the
+  settings they send, and BlueKeep scans are recognised. No login succeeds.
+- **VNC honeypot** (level 2): records every password as a hash in John the Ripper's
+  format and recognises attempts to skip authentication. The passwords you allow
+  open an empty desktop, on which keystrokes and clipboard text are recorded.
 - **DNS honeypot** (level 2): an authoritative-only server over UDP and TCP that
   records queries and recognises zone transfers, fingerprinting and open resolver
   probes. It never recurses, and its UDP replies are bounded against amplification.
@@ -165,6 +172,8 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [POP3 honeypot](docs/protocols/pop3.md) | Logins, decoy mailboxes and `STLS` |
 | [IMAP honeypot](docs/protocols/imap.md) | Logins, mailboxes, search and fetch |
 | [SMB honeypot](docs/protocols/smb.md) | NTLM logins, shares, file transfers and RPC |
+| [RDP honeypot](docs/protocols/rdp.md) | Connection requests, NLA logins and BlueKeep scans |
+| [VNC honeypot](docs/protocols/vnc.md) | Passwords, keystrokes and clipboard text |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
