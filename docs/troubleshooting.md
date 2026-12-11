@@ -17,6 +17,13 @@
 
 : Another process uses the port. Find it with `ss -ltnp 'sport = :PORT'`.
 
+**`honeypot 'a' (x) and honeypot 'b' (y) both listen on HOST port PORT/tcp`**
+
+: Two listeners of the configuration use the same address, port and transport.
+  Give each its own port. A plugin with two TCP protocols, such as SMB, needs one
+  listen entry per protocol, each with its `protocol` key, as in
+  [the SMB example](protocols/smb.md).
+
 **`cannot listen on HOST:PORT/tcp: Permission denied`**
 
 : Ports below 1024 need privileges. Do not run as root. Use a high port and forward
@@ -124,6 +131,21 @@
   `{username: "*"}` to `credentials` to open the decoy mailbox. The `INBOX` is
   empty if `messages` is set to an empty list.
 
+**Windows cannot open the shares of the SMB honeypot**
+
+: Accepted SMB logins are guest sessions without signing, which recent Windows
+  versions refuse by default. The login is still recorded. Browse the shares with a
+  client that accepts guest sessions instead, such as the smbprotocol Python library.
+  See [client compatibility](protocols/smb.md#client-compatibility).
+
+**SMB logins are refused, or recorded with a null password**
+
+: SMB clients never send the password. The honeypot records the NTLM answer in
+  `credential_hash` and records the password only when it is among the passwords it
+  checks. A login is accepted only when a credential rule allows it: use
+  `{username: "*", password: "*"}` to accept every login. See
+  [SMB logins](protocols/smb.md#logins).
+
 **The MySQL client refuses to log in with `mysql_clear_password`**
 
 : Clients send clear-text passwords only when told to, for example with
@@ -156,7 +178,8 @@
 **An SSH session closes in the middle of an `scp` upload**
 
 : The connection reached `limits.max_bytes_per_session`. Raise it for the SSH
-  instance to receive larger files.
+  instance to receive larger files. The same applies to SMB uploads; SMB also
+  refuses writes beyond `max_upload_bytes` with `STATUS_DISK_FULL`.
 
 ## Inspecting data
 

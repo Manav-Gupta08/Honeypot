@@ -34,7 +34,8 @@ sinks:
 - `sqlite` at `var/honeypot.db`.
 
 These paths are relative to the current directory. `--listen HOST:PORT` sets the
-address when a single plugin is named.
+address when a single plugin is named. For a plugin with two protocols on the same
+transport, such as SMB, it sets the address of the first protocol only.
 
 ## Top level
 
@@ -104,7 +105,7 @@ different names, addresses and settings.
 | `enabled` | boolean | `true` | Disabled instances are validated but not started. |
 | `listen` | list | see below | Addresses to listen on. |
 | `limits` | mapping | see below | Resource limits for this instance. |
-| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. See the settings of [HTTP](protocols/http.md#settings), [SSH](protocols/ssh.md#settings), [Telnet](protocols/telnet.md#settings), [FTP](protocols/ftp.md#settings), [SMTP](protocols/smtp.md#settings), [POP3](protocols/pop3.md#settings), [IMAP](protocols/imap.md#settings), [DNS](protocols/dns.md#settings), [MySQL](protocols/mysql.md#settings), [PostgreSQL](protocols/postgresql.md#settings), [Redis](protocols/redis.md#settings), [MongoDB](protocols/mongodb.md#settings) and [Elasticsearch](protocols/elasticsearch.md#settings). |
+| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. See the settings of [HTTP](protocols/http.md#settings), [SSH](protocols/ssh.md#settings), [Telnet](protocols/telnet.md#settings), [FTP](protocols/ftp.md#settings), [SMTP](protocols/smtp.md#settings), [POP3](protocols/pop3.md#settings), [IMAP](protocols/imap.md#settings), [SMB](protocols/smb.md#settings), [DNS](protocols/dns.md#settings), [MySQL](protocols/mysql.md#settings), [PostgreSQL](protocols/postgresql.md#settings), [Redis](protocols/redis.md#settings), [MongoDB](protocols/mongodb.md#settings) and [Elasticsearch](protocols/elasticsearch.md#settings). |
 
 ### listen
 
@@ -120,7 +121,11 @@ default port for each protocol.
 | `tls.private_key` | path | | PEM private key for the certificate. |
 
 Two entries of one instance must not have the same host, port and protocol. TLS is
-refused on UDP protocols.
+refused on UDP protocols. No two listeners, in one instance or in different ones, may
+use the same host, port and transport: an entry without `protocol` for a plugin with
+two TCP protocols, such as SMB, would open both on one port and is refused. Port `0`
+is exempt, and addresses are compared as written, so `0.0.0.0` and `127.0.0.1` do
+not clash here but may when the operating system binds them.
 
 ### limits
 

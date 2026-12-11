@@ -45,6 +45,9 @@ Pure logic, without sockets:
   PostgreSQL dialects, and PostgreSQL's message codec, types and `COPY ... PROGRAM`
   shell,
 - the IMAP tokenizer and sequence sets, and decoy mailboxes,
+- SMB's NTLM messages (MD4 and NTLMv2 against the published test vectors, and
+  against an independent NTLM client), SPNEGO tokens, DCE/RPC binds, calls and
+  fragments, the share trees with their quotas and renames, wildcards and settings,
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
@@ -80,6 +83,11 @@ Real sockets on loopback:
   their recording, mailboxes, listing, search, fetch and flags, `DELE` and `EXPUNGE`,
   read-only mailboxes, literals, state and size limits, `STLS` and `STARTTLS` and the
   injection detection.
+- **SMB honeypot** with the smbprotocol client and raw packets: NTLM logins with
+  hash verification and recovered passwords, browsing, reading, uploads, deletes and
+  renames, read-only shares, the upload quota, anonymous sessions, share listing
+  over the server service, refused RPC interfaces, SMB1 negotiation, NetBIOS session
+  requests and malformed messages.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -100,8 +108,8 @@ Real sockets on loopback:
   console, text logs, JSON Lines or command output unescaped.
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
-  commands in the simulated shell, and for SSH, FTP, DNS and mail sessions that ask for
-  forwarding, active mode, recursion or mail relaying.
+  commands in the simulated shell, and for SSH, FTP, DNS, mail and SMB sessions that
+  ask for forwarding, active mode, recursion, mail relaying or shares on other hosts.
 
 ### End-to-end tests (`tests/end_to_end`)
 

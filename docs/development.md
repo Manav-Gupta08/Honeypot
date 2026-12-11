@@ -16,8 +16,8 @@ $ uv sync
 
 `uv sync` creates `.venv` with the package installed in editable mode, plus the
 development tools: pytest, pytest-asyncio, trustme, ruff, mypy and type stubs, and
-the database client libraries the integration tests drive the database honeypots
-with: PyMySQL, psycopg, redis-py and PyMongo. If you
+the client libraries the integration tests drive the honeypots with: PyMySQL,
+psycopg, redis-py, PyMongo and smbprotocol. If you
 need a specific interpreter, uv can install it: `uv sync --python 3.11`.
 
 ## Everyday commands
@@ -54,6 +54,8 @@ src/honeypot/
                    simulated filesystem and shell
   deception/remote/  SSH, Telnet and FTP honeypots
   deception/mail/  SMTP, POP3 and IMAP honeypots, decoy mailboxes, message parsing
+  deception/files/smb/
+                   SMB honeypot: SMB2, NTLM, DCE/RPC and the share trees
   deception/infrastructure/
                    DNS honeypot
   deception/database/

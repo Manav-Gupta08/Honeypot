@@ -45,9 +45,9 @@ complexity, failure modes and debugging cost before there is a need for them.
                          |                   |
           +--------------v------+   +--------v-----------------------------+
           | Plugin registry     |   | Plugin instances (deception/)        |
-          | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, SMTP, DNS,  |
-          | discovery,          |   |  MySQL, PostgreSQL, Redis, MongoDB,  |
-          | validation, order   |   |  Elasticsearch                       |
+          | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, SMTP, POP3, |
+          | discovery,          |   |  IMAP, SMB, DNS, MySQL, PostgreSQL,  |
+          | validation, order   |   |  Redis, MongoDB, Elasticsearch       |
           +---------------------+   |  built on NetworkHoneypot            |
                                     +--------+-----------------------------+
                                              | PluginContext (restricted)
@@ -92,6 +92,7 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.deception.auth` | Credential rules and login recording, shared by every honeypot that accepts logins |
 | `honeypot.deception.remote` | SSH, Telnet and FTP honeypots |
 | `honeypot.deception.mail` | The SMTP, POP3 and IMAP honeypots, the decoy mailboxes and the message summaries mail honeypots record |
+| `honeypot.deception.files` | The SMB honeypot: SMB2, NTLM and SPNEGO, DCE/RPC for the server service, and the per-connection share trees |
 | `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
 | `honeypot.deception.database` | The database honeypots: per-source state and quotas, an SQL lexer, parser and engine shared by MySQL and PostgreSQL, each protocol's codec and commands, SCRAM and generated TLS certificates |
 | `honeypot.cli` | Command-line interface |
@@ -266,14 +267,24 @@ password only when one matches.
 *Consequence:* passwords outside that list are recorded as null for MySQL's native
 authentication, PostgreSQL's `md5` and `scram-sha-256`, and MongoDB's SCRAM. The
 MySQL and PostgreSQL decoys can instead ask for clear-text passwords, which records
-all of them.
+all of them. The SMB honeypot checks NTLMv2 answers the same way and also records
+every answer as a hash in hashcat's format, which can be cracked offline.
+
+**D20. SMB without signing, as guest sessions.** The SMB honeypot implements SMB 2.0.2
+and 2.1, NTLM and the server service of DCE/RPC itself, like the database protocols.
+A session key comes from the password, which the honeypot usually does not know, so
+it cannot sign. Accepted logins are therefore guest sessions, which need no signing.
+SMB1 and SMB 3 are not offered.
+*Consequence:* scanners, attack tools and clients that accept guest sessions reach
+the shares. Recent Windows clients refuse guest sessions and unsigned traffic, so
+they stop after the login, which is still recorded.
 
 ## Interaction levels
 
 | Level | Meaning | Status |
 |---|---|---|
 | 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
-| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares) |
 | 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP) |
 | 4 | Disposable, isolated real environment | Planned |
 
@@ -294,8 +305,8 @@ intelligence layer:
   - malware collection,
   - client honeypots.
 
-  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, DNS and the MySQL, PostgreSQL, Redis, MongoDB and
-  Elasticsearch decoys implemented; the rest planned.*
+  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, DNS and the MySQL, PostgreSQL, Redis,
+  MongoDB and Elasticsearch decoys implemented; the rest planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*
 - **Intelligence:**

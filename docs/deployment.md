@@ -63,7 +63,9 @@ or any host directory other than configuration into the container.
 | 53/udp, 53/tcp | DNS | 5053 |
 | 80/tcp | HTTP | 8080 |
 | 110/tcp | POP3 | 2110 |
+| 139/tcp | SMB over NetBIOS | 2139 |
 | 143/tcp | IMAP | 2143 |
+| 445/tcp | SMB | 2445 |
 | 3306/tcp | MySQL | 3306 |
 | 5432/tcp | PostgreSQL | 5432 |
 | 6379/tcp | Redis | 6379 |
@@ -92,6 +94,10 @@ address. What sources add is bounded by `max_tracked_sources` times
 `storage_quota_bytes`: at most 32 MiB per database honeypot with the defaults, which
 fits the container's memory limit with all five running. Lower `max_tracked_sources`
 or `storage_quota_bytes` on smaller hosts.
+
+The SMB honeypot keeps the files each connection uploads in memory until the
+connection ends. Each connection can add at most `limits.max_bytes_per_session`
+(4 MiB by default), so the instance's `max_connections` bounds the total.
 
 Drop the entries of services you do not want to run from both `ports` and the
 configuration.
