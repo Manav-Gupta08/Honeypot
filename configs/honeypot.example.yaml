@@ -206,6 +206,34 @@ honeypots:
       domain: example.com
       tls: true                      # offer STARTTLS with a generated certificate
 
+  # SMB 2 file server that looks like Windows Server 2008 R2. Logins are recorded
+  # with the NTLM answer in a form password crackers read; a login that a credential
+  # rule accepts becomes a guest session that can browse the shares below. Changes
+  # to the shares last only as long as the connection.
+  - plugin: smb
+    name: smb
+    listen:
+      # Each entry names its protocol: an entry without one would serve both.
+      - host: 127.0.0.1
+        port: 2445                   # direct SMB, normally 445
+        protocol: smb
+      - host: 127.0.0.1
+        port: 2139                   # SMB over NetBIOS, normally 139
+        protocol: netbios-ssn
+    settings:
+      credentials: []                # an allow rule such as {username: "*"} opens the shares
+      allow_anonymous: true          # null sessions, which can only reach IPC$
+      netbios_name: FILESRV01
+      netbios_domain: CORP
+      dns_domain: corp.example.com
+      max_upload_bytes: 16777216
+      # shares:                      # replaces the default ADMIN$, C$, Public and Finance
+      #   - name: Public
+      #     remark: Scanned documents
+      #     writable: true
+      #     directories: [Scans]
+      #     files: {"readme.txt": "Scans are saved in the Scans folder."}
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns
