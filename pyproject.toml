@@ -37,6 +37,7 @@ dev = [
     "pytest-asyncio>=0.24",
     "redis>=5",
     "ruff>=0.8",
+    "smbprotocol>=1.15",
     "trustme>=1.2",
     "types-PyYAML>=6.0",
 ]
@@ -99,6 +100,11 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 # PyMySQL, used only by the tests, ships without type information.
 module = ["pymysql", "pymysql.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# smbprotocol, used only by the tests, ships without type information.
+module = ["smbprotocol", "smbprotocol.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
