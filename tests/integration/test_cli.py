@@ -73,6 +73,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
         "http",
         "imap",
         "mongodb",
+        "mqtt",
         "mysql",
         "pop3",
         "postgresql",
