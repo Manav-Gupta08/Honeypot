@@ -30,6 +30,7 @@ honeypot = "honeypot.cli:main"
 [dependency-groups]
 dev = [
     "mypy>=1.11",
+    "paho-mqtt>=2.1",
     "psycopg[binary]>=3.2",
     "pymongo>=4.6",
     "pymysql>=1.1",
