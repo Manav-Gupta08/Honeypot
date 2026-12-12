@@ -16,6 +16,7 @@ from honeypot.deception.files.smb import files as smb_files
 from honeypot.deception.files.smb import rpc as smb_rpc
 from honeypot.deception.files.smb import settings as smb_settings
 from honeypot.deception.infrastructure.dns import zone
+from honeypot.deception.iot.mqtt import rules as mqtt_rules
 from honeypot.deception.mail import mailbox as mail_mailbox
 from honeypot.deception.mail import message as mail_message
 from honeypot.deception.mail.imap import parser as imap_parser
@@ -107,6 +108,7 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         smb_rpc,
         smb_settings,
         vnc_rfb,
+        mqtt_rules,
     )
     for module in modules:
         for attribute, value in vars(module).items():
