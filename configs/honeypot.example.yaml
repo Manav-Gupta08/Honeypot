@@ -263,6 +263,23 @@ honeypots:
       credentials: []                # VNC has no usernames: {username: "*", password: "..."}
       desktop_name: ubuntu:1
 
+  # MQTT broker that looks like Mosquitto with smart home devices. It records logins,
+  # subscriptions and messages, and never passes a message from one client to another.
+  - plugin: mqtt
+    name: mqtt
+    listen:
+      - host: 127.0.0.1
+        port: 1883
+    limits:
+      idle_timeout_seconds: 120      # clients ping only once per keep-alive interval
+    settings:
+      credentials:                   # the default accepts every username
+        - {username: "*"}
+      allow_anonymous: true          # an open broker, which is what attackers look for
+      broker_version: mosquitto version 2.0.18
+      # retained:                    # replaces the default smart home messages
+      #   - {topic: home/livingroom/temperature, payload: "21.4"}
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns

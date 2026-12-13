@@ -114,6 +114,14 @@ honeypots:
       - host: 0.0.0.0
         port: 5900
 
+  - plugin: mqtt
+    name: mqtt
+    listen:
+      - host: 0.0.0.0
+        port: 1883
+    limits:
+      idle_timeout_seconds: 120
+
   - plugin: redis
     name: redis
     listen:
