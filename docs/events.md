@@ -66,8 +66,8 @@ Field notes:
   `json`, `xmlrpc` or `http-basic` (HTTP, Elasticsearch), `md5` or `scram-sha-256`
   (PostgreSQL), `scram-sha-1` or `scram-sha-256` (MongoDB), and
   `mysql_native_password` or `mysql_clear_password` (MySQL), `plain` or `login`
-  (SMTP, POP3, IMAP), `ntlmv2`, `ntlmv1` or `anonymous` (SMB, RDP), and `vnc` or
-  `none` (VNC).
+  (SMTP, POP3, IMAP), `ntlmv2`, `ntlmv1` or `anonymous` (SMB, RDP), `vnc` or
+  `none` (VNC), and `password` or `anonymous` (MQTT).
 - `password` is null when the client proved knowledge of a password without
   sending it, as hashed database logins, NTLM and VNC authentication do, and the
   password was not among the ones the decoy checked. See [database
@@ -88,7 +88,8 @@ Field notes:
   connection with the client's version line as `detail`, the client metadata that
   MySQL, PostgreSQL and MongoDB clients send, once per SMB or RDP connection the
   Windows version in the client's NTLM messages, the build and settings an RDP client
-  sends without NLA, and the version line of a VNC client.
+  sends without NLA, the version line of a VNC client, and the protocol version and
+  client identifier of an MQTT client.
 - `query.received` is described in [the DNS honeypot](protocols/dns.md#events).
 - `database.query` is described [below](#database-queries).
 - `email.received` is described [below](#email-messages).
