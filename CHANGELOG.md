@@ -43,6 +43,11 @@ All notable changes to this project are documented in this file. The format foll
   and answer recorded in John the Ripper's format and common passwords recovered, an
   open-server mode, and detection of the RealVNC authentication bypass. Accepted
   logins see an empty desktop, on which typed lines and clipboard text are recorded.
+- MQTT honeypot that looks like Mosquitto, speaking MQTT 3.1, 3.1.1 and 5.0: logins,
+  subscriptions and messages are recorded, retained messages from smart home devices
+  and `$SYS` topics are served, and topic enumeration, commands to Tasmota, Shelly,
+  Zigbee2MQTT and Home Assistant devices, firmware updates and download commands are
+  recognised. Messages are delivered only back to the connection that sent them.
 - Event schema 1.3: the `email.received` event, and the `domain`, `workstation` and
   `credential_hash` fields of `authentication.attempt`. Events of versions 1.0 to 1.2
   are still read.
@@ -112,6 +117,7 @@ All notable changes to this project are documented in this file. The format foll
   honeypot, and the settings both use to describe the Windows host into another.
 - The SMB honeypot asks a client whose first login token is for Kerberos, but which
   also offers NTLM, to use NTLM, where it used to refuse the login.
+- paho-mqtt is a development dependency, for the MQTT integration tests.
 
 ## [0.1.0]
 
