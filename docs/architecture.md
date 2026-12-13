@@ -48,7 +48,7 @@ complexity, failure modes and debugging cost before there is a need for them.
           | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, SMTP, POP3, |
           | discovery,          |   |  IMAP, SMB, RDP, VNC, DNS, MySQL,    |
           | validation, order   |   |  PostgreSQL, Redis, MongoDB,         |
-          +---------------------+   |  Elasticsearch                       |
+          +---------------------+   |  Elasticsearch, MQTT                 |
                                     |  built on NetworkHoneypot            |
                                     +--------+-----------------------------+
                                              | PluginContext (restricted)
@@ -96,6 +96,7 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.deception.files` | The SMB honeypot: SMB2, DCE/RPC for the server service, and the per-connection share trees |
 | `honeypot.deception.ntlm` | NTLM and SPNEGO messages as a server sees them, shared by the SMB and RDP honeypots |
 | `honeypot.deception.windows` | The names, version and clock of the imitated Windows host, shared by the SMB and RDP honeypots |
+| `honeypot.deception.iot` | The MQTT honeypot: packet codec, detection rules and the broker |
 | `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
 | `honeypot.deception.database` | The database honeypots: per-source state and quotas, an SQL lexer, parser and engine shared by MySQL and PostgreSQL, each protocol's codec and commands, SCRAM and generated TLS certificates |
 | `honeypot.cli` | Command-line interface |
@@ -294,12 +295,20 @@ are recorded up to the settings they send, which is where BlueKeep scans show. N
 client ever sees a desktop. VNC, whose logins the honeypot can accept, shows a
 plain desktop instead.
 
+**D22. An MQTT broker that relays nothing.** A broker's job is to pass messages
+between clients, which would let a botnet use the honeypot to command its bots. The
+MQTT honeypot delivers a message only back to the connection that published it, and
+keeps the retained messages a client publishes for that connection only.
+*Consequence:* a client sees its own messages and the decoy devices, as on a quiet
+broker, but two clients never see each other. An attacker who connects twice can
+tell that the second connection does not see what the first published.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
 |---|---|---|
 | 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
-| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop, the MQTT broker) |
 | 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP) |
 | 4 | Disposable, isolated real environment | Planned |
 
@@ -315,13 +324,13 @@ intelligence layer:
 - **Control plane:** a management API with authentication, role-based access control
   and audit logging; plugin and deployment management. *Planned.*
 - **Deception plane:**
-  - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, POP3, IMAP, SMB, RDP, VNC and
-    more),
+  - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT
+    and more),
   - database, IoT, industrial control system and cloud decoys,
   - malware collection,
   - client honeypots.
 
-  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, DNS and the MySQL,
+  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, DNS and the MySQL,
   PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented; the rest
   planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
