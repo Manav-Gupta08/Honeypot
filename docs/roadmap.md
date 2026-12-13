@@ -28,7 +28,7 @@ protocol-aware behaviour and pass protocol and integration tests.
 | 3 | SSH, Telnet, FTP and DNS | Done |
 | 4 | Database honeypots | Done |
 | 5 | Email, file-sharing and remote-management services | Done |
-| 6 | IoT and messaging protocols | Planned |
+| 6 | IoT and messaging protocols | In progress |
 | 7 | Industrial control systems | Planned |
 | 8 | Cloud and infrastructure deception | Planned |
 | 9 | Malware collection and static analysis | Planned |
@@ -122,9 +122,18 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] VNC: password capture with crackable hashes, the authentication bypass, and an
       empty desktop that records keystrokes and clipboard text
 
+### Phase 6: IoT and messaging protocols (in progress)
+
+- [x] MQTT 3.1, 3.1.1 and 5.0: a broker with decoy smart home devices that records
+      logins, subscriptions and messages, recognises topic enumeration, device
+      takeover, firmware updates and download commands, and relays nothing
+- [ ] CoAP
+- [ ] UPnP and SSDP
+- [ ] Device web interfaces
+
 ### Later phases
 
-- [ ] Phase 6: MQTT, CoAP, UPnP; device web interfaces
+- [ ] Phase 6: MQTT (done); CoAP, UPnP; device web interfaces
 - [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
 - [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
 - [ ] Phase 9: quarantined sample storage, static analysis, YARA scanning
