@@ -66,6 +66,7 @@ or any host directory other than configuration into the container.
 | 139/tcp | SMB over NetBIOS | 2139 |
 | 143/tcp | IMAP | 2143 |
 | 445/tcp | SMB | 2445 |
+| 1883/tcp | MQTT | 1883 |
 | 3306/tcp | MySQL | 3306 |
 | 3389/tcp | RDP | 3389 |
 | 5432/tcp | PostgreSQL | 5432 |

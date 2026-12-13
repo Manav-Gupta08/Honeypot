@@ -168,6 +168,18 @@
   every password. Only the first 8 characters of a password count. See [VNC
   logins](protocols/vnc.md#logins).
 
+**MQTT clients are disconnected after about a minute**
+
+: The connection was idle for `limits.idle_timeout_seconds`, 60 seconds by default.
+  MQTT clients send a ping only once per keep-alive interval, which is often also 60
+  seconds. Raise the MQTT instance's idle timeout, as the example configuration does.
+
+**An MQTT client does not receive what another client published**
+
+: The MQTT honeypot never passes messages between clients, so that it cannot relay a
+  botnet's commands. A client receives its own messages and the decoy retained
+  messages. See [the MQTT honeypot](protocols/mqtt.md).
+
 **A VNC viewer shows a screen of one colour**
 
 : That is the desktop: nothing on it reacts. What is typed on it and pasted to it is
