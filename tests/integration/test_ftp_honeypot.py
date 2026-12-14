@@ -189,10 +189,11 @@ async def test_upload_limit(start_plugin: PluginStarter) -> None:
         connection = client(running.port())
         try:
             connection.login("anonymous", "x")
-            # The server stops reading once the limit is reached.
-            with contextlib.suppress(OSError):
-                connection.storbinary("STOR big.bin", io.BytesIO(b"x" * 1_000_000))
             try:
+                # The server stops reading once the limit is reached. That breaks the
+                # transfer, unless the client has already sent everything.
+                with contextlib.suppress(OSError):
+                    connection.storbinary("STOR big.bin", io.BytesIO(b"x" * 1_000_000))
                 return connection.getresp()
             except ftplib.error_perm as error:
                 return str(error)
