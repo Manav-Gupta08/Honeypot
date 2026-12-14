@@ -29,6 +29,7 @@ honeypot = "honeypot.cli:main"
 
 [dependency-groups]
 dev = [
+    "aiocoap>=0.4.12",
     "mypy>=1.11",
     "paho-mqtt>=2.1",
     "psycopg[binary]>=3.2",
@@ -101,6 +102,11 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 # PyMySQL, used only by the tests, ships without type information.
 module = ["pymysql", "pymysql.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# aiocoap, used only by the tests, ships without type information.
+module = ["aiocoap", "aiocoap.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

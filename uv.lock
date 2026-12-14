@@ -8,6 +8,15 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "aiocoap"
+version = "0.4.18"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/82/44/458e0a0fd26e53a96f54d9ff1c149d10823121eeea20c4823220d38a08d0/aiocoap-0.4.18.tar.gz", hash = "sha256:abf0eb033b89c7f1d2dde1f952f1000acbc9a9a5edd3f53bb56c6b774d7bf4ef", size = 363103 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4a/9a/265fd29af28ed2f775a9618421d3334e921767585819b337b5552f69b4aa/aiocoap-0.4.18-py3-none-any.whl", hash = "sha256:e07847c516ab4b5b90a92cd436ffe43b8b11198b14246a690d7e7b3ec0cd49c6", size = 273017 },
+]
+
+[[package]]
 name = "annotated-types"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -312,6 +321,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "aiocoap" },
     { name = "mypy" },
     { name = "paho-mqtt" },
     { name = "psycopg", extra = ["binary"] },
@@ -337,6 +347,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "aiocoap", specifier = ">=0.4.12" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "paho-mqtt", specifier = ">=2.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
