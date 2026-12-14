@@ -14,6 +14,13 @@ from typing import NoReturn
 
 from honeypot.common.errors import PluginError
 from honeypot.deception.auth import is_allowed, record_login
+from honeypot.deception.iot.common import (
+    DETECTION_CHARACTERS,
+    EVIDENCE_LIMIT,
+    RAW_PREVIEW_BYTES,
+    UPLOAD_THRESHOLD,
+    payload_text,
+)
 from honeypot.deception.iot.mqtt import rules
 from honeypot.deception.iot.mqtt.codec import (
     ASSIGNED_CLIENT_IDENTIFIER,
@@ -87,29 +94,11 @@ from honeypot.telemetry.events import EventType, Transport
 
 BROKER_AGE_SECONDS = 1_664_220
 """How long the broker claims to have run when the honeypot starts: about 19 days."""
-PREVIEW_CHARACTERS = 1024
-BINARY_PREVIEW_BYTES = 64
-DETECTION_CHARACTERS = 65_536
-UPLOAD_THRESHOLD = 1024
-"""Messages of at least this many bytes are also recorded as uploaded files."""
-EVIDENCE_LIMIT = 1024
-RAW_PREVIEW_BYTES = 64
 _FLAGS = {PUBREL: 0x02, SUBSCRIBE: 0x02, UNSUBSCRIBE: 0x02}
 
 
 class Stop(Exception):
     """The connection ends here; what happened has been recorded."""
-
-
-def payload_text(payload: bytes) -> str:
-    """A message's payload as text for the record: shortened, binary shown as hex."""
-    try:
-        text = payload.decode("utf-8")
-    except UnicodeDecodeError:
-        return f"<{len(payload)} bytes: {payload[:BINARY_PREVIEW_BYTES].hex()}>"
-    if len(text) > PREVIEW_CHARACTERS:
-        return f"{text[:PREVIEW_CHARACTERS]} ... ({len(payload)} bytes)"
-    return text
 
 
 class MQTTSession:

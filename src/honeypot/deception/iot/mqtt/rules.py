@@ -6,7 +6,8 @@ download commands are what botnets send to devices that run what they receive.
 """
 
 import re
-from dataclasses import dataclass
+
+from honeypot.deception.iot.common import Enumeration, Finding, downloads_file
 
 DEVICE_COMMAND_TOPICS = (
     ("Tasmota", re.compile(r"^cmnd/[^/]+/[^/]+$")),
@@ -18,24 +19,6 @@ _TASMOTA_FIRMWARE = re.compile(r"^cmnd/[^/]+/(?:otaurl|upgrade)$", re.IGNORECASE
 _TASMOTA_BACKLOG = re.compile(r"^cmnd/[^/]+/backlog$", re.IGNORECASE)
 _FIRMWARE_WORDS = re.compile(r"\b(?:otaurl|upgrade)\b", re.IGNORECASE)
 _ZIGBEE_FIRMWARE = re.compile(r"^zigbee2mqtt/bridge/request/device/ota_update/update$")
-_DOWNLOADER = re.compile(r"\b(?:wget|curl|tftp|ftpget)\b", re.IGNORECASE)
-_SOURCE = re.compile(r"(?:https?|t?ftp)://|\b\d{1,3}(?:\.\d{1,3}){3}\b", re.IGNORECASE)
-
-
-@dataclass(frozen=True)
-class Finding:
-    rule_id: str
-    category: str
-    description: str
-    confidence: str
-    evidence: str
-
-
-@dataclass(frozen=True)
-class Enumeration:
-    rule_id: str
-    category: str
-    description: str
 
 
 def device_firmware(topic: str) -> str | None:
@@ -80,7 +63,7 @@ def message_findings(topic: str, text: str) -> list[Finding]:
                 evidence,
             )
         )
-    if _DOWNLOADER.search(text) and _SOURCE.search(text):
+    if downloads_file(text):
         found.append(
             Finding(
                 "mqtt-download-command",

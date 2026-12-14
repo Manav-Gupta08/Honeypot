@@ -3,6 +3,7 @@ import struct
 import pytest
 from pydantic import ValidationError
 
+from honeypot.deception.iot.common import payload_text
 from honeypot.deception.iot.mqtt.codec import (
     MQTTError,
     Reader,
@@ -17,7 +18,6 @@ from honeypot.deception.iot.mqtt.codec import (
     valid_topic_name,
     varint,
 )
-from honeypot.deception.iot.mqtt.plugin import payload_text
 from honeypot.deception.iot.mqtt.rules import (
     device_firmware,
     firmware_update,
