@@ -67,6 +67,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
     assert lines[0].split() == ["ID", "VERSION", "CATEGORY", "PROTOCOLS", "LEVELS", "NAME"]
     rows = {line.split()[0]: line for line in lines[1:]}
     assert sorted(rows) == [
+        "coap",
         "dns",
         "elasticsearch",
         "ftp",
