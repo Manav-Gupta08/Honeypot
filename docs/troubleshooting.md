@@ -180,6 +180,14 @@
   botnet's commands. A client receives its own messages and the decoy retained
   messages. See [the MQTT honeypot](protocols/mqtt.md).
 
+**A CoAP upload is slow, or a CoAP request gets no answer**
+
+: For UDP, the rate limits count datagrams, and an upload in blocks sends many. Raise
+  `limits.connection_rate_per_source` and `limits.connection_burst_per_source` of the
+  CoAP instance, as the example configuration does. A very short request may also get
+  no answer the first time because of the amplification guard; clients repeat it.
+  See [the CoAP honeypot](protocols/coap.md#the-amplification-guard).
+
 **A VNC viewer shows a screen of one colour**
 
 : That is the desktop: nothing on it reacts. What is typed on it and pasted to it is

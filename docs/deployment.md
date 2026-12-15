@@ -70,6 +70,7 @@ or any host directory other than configuration into the container.
 | 3306/tcp | MySQL | 3306 |
 | 3389/tcp | RDP | 3389 |
 | 5432/tcp | PostgreSQL | 5432 |
+| 5683/udp | CoAP | 5683 |
 | 5900/tcp | VNC | 5900 |
 | 6379/tcp | Redis | 6379 |
 | 9200/tcp | Elasticsearch | 9200 |
