@@ -57,7 +57,8 @@ These properties are enforced in code and covered by automated tests.
   service control manager, task scheduler and registry are never reached. The RDP
   honeypot refuses every login, so no desktop, drive or other channel is ever opened,
   and the VNC desktop is a single colour on which keystrokes and clipboard text are
-  only recorded. MQTT messages are recorded and acted on by nothing.
+  only recorded. MQTT messages and CoAP requests are recorded and control
+  nothing: a changed CoAP resource is a value in memory.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
   `wget`, `curl` and the other network commands of the simulated shell only pretend.
@@ -67,7 +68,7 @@ These properties are enforced in code and covered by automated tests.
   paths that name other hosts are served from the local decoy shares. An RDP routing
   token that names another server is only recorded. The MQTT honeypot never delivers
   a message to any connection but the one that sent it, so it cannot relay commands
-  between bots. Plugins must declare outbound network needs in their metadata,
+  between bots, and the CoAP honeypot refuses to act as a proxy. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
 - **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
   and name, an HTTP request keeps a bounded preview of its body, and an email message
@@ -94,11 +95,14 @@ These properties are enforced in code and covered by automated tests.
   `max_upload_bytes` and `max_files` to its shares. The RDP and VNC honeypots check
   every length before reading and bound each message. The MQTT honeypot bounds
   packet size, subscriptions and the retained messages each connection adds. The
-  event queue is bounded: when it is full,
+  CoAP honeypot bounds uploads and the values each source address changes, for at most
+  `max_tracked_sources` addresses. The event queue is bounded: when it is full,
   events are dropped and counted, and the services keep working.
 - **No reflection amplification.** UDP replies are capped at a configurable multiple
   of the request size. The DNS honeypot sends a truncated reply, or none, when a full
-  one would exceed the cap, and drops DNS responses sent to it.
+  one would exceed the cap, and drops DNS responses sent to it. The CoAP honeypot
+  splits long replies into blocks that fit the cap, sends no notifications, and drops
+  responses sent to it.
 - **Linear-time detection.** Every detection pattern is tested against long
   adversarial inputs to rule out catastrophic backtracking (ReDoS).
 - **Safe output.** Attacker-controlled text is escaped before it reaches a terminal

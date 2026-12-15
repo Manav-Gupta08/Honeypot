@@ -48,6 +48,11 @@ All notable changes to this project are documented in this file. The format foll
   and `$SYS` topics are served, and topic enumeration, commands to Tasmota, Shelly,
   Zigbee2MQTT and Home Assistant devices, firmware updates and download commands are
   recognised. Messages are delivered only back to the connection that sent them.
+- CoAP honeypot: an IoT device with readable and writable resources, resource
+  discovery and block-wise transfer. Requests and uploads are recorded, and
+  discovery, device control, firmware updates, download commands, path traversal and
+  proxy requests are recognised. Replies are split into blocks that fit the
+  amplification guard.
 - Event schema 1.3: the `email.received` event, and the `domain`, `workstation` and
   `credential_hash` fields of `authentication.attempt`. Events of versions 1.0 to 1.2
   are still read.
@@ -117,7 +122,8 @@ All notable changes to this project are documented in this file. The format foll
   honeypot, and the settings both use to describe the Windows host into another.
 - The SMB honeypot asks a client whose first login token is for Kerberos, but which
   also offers NTLM, to use NTLM, where it used to refuse the login.
-- paho-mqtt is a development dependency, for the MQTT integration tests.
+- paho-mqtt and aiocoap are development dependencies, for the MQTT and CoAP
+  integration tests.
 
 ## [0.1.0]
 
