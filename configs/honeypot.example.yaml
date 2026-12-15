@@ -280,6 +280,25 @@ honeypots:
       # retained:                    # replaces the default smart home messages
       #   - {topic: home/livingroom/temperature, payload: "21.4"}
 
+  # IoT device with CoAP resources to read and change. Replies are limited to
+  # max_response_ratio times the bytes received; longer ones are split into blocks.
+  - plugin: coap
+    name: coap
+    listen:
+      - host: 127.0.0.1
+        port: 5683
+    limits:
+      max_response_ratio: 3.0
+      connection_rate_per_source: 50 # datagrams per second: uploads take many
+      connection_burst_per_source: 100
+    settings:
+      max_upload_bytes: 262144
+      # resources:                   # replaces the default gateway
+      #   - path: sensors/temperature
+      #     payload: "21.4"
+      #     resource_type: temperature
+      #   - {path: actuators/light, payload: "on", writable: true}
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns
