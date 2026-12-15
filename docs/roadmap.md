@@ -127,13 +127,15 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] MQTT 3.1, 3.1.1 and 5.0: a broker with decoy smart home devices that records
       logins, subscriptions and messages, recognises topic enumeration, device
       takeover, firmware updates and download commands, and relays nothing
-- [ ] CoAP
+- [x] CoAP: a device with readable and writable resources that records requests and
+      uploads, recognises discovery, device control, firmware updates, download
+      commands and proxy requests, and splits long replies to limit amplification
 - [ ] UPnP and SSDP
 - [ ] Device web interfaces
 
 ### Later phases
 
-- [ ] Phase 6: MQTT (done); CoAP, UPnP; device web interfaces
+- [ ] Phase 6: MQTT and CoAP (done); UPnP; device web interfaces
 - [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
 - [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
 - [ ] Phase 9: quarantined sample storage, static analysis, YARA scanning
