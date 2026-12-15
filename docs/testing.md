@@ -54,6 +54,7 @@ Pure logic, without sockets:
   malformed ones, and VNC's version negotiation, authentication answers, pixel
   formats and keyboard handling,
 - MQTT's packets, properties, topic filters and matching, and its detection rules,
+- CoAP's messages, options, blocks and resource filters, and its detection rules,
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
@@ -107,6 +108,9 @@ Real sockets on loopback:
   refusal, MQTT 3.1, 3.1.1 and 5.0, retained and `$SYS` messages, publishing at every
   QoS, subscription failures and quotas, that no message reaches another client,
   device takeover detection, large messages and malformed packets.
+- **CoAP honeypot** with the aiocoap client and raw datagrams: discovery, reading and
+  changing resources, transfers in blocks both ways, the amplification guard,
+  retransmissions, every error code, proxy requests and malformed messages.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -127,9 +131,9 @@ Real sockets on loopback:
   console, text logs, JSON Lines or command output unescaped.
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
-  commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP, VNC and
-  MQTT sessions that ask for forwarding, active mode, recursion, mail relaying, shares
-  or servers on other hosts, or that type, paste or publish commands that fetch
+  commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP, VNC,
+  MQTT and CoAP sessions that ask for forwarding, active mode, recursion, mail
+  relaying, proxying, shares or servers on other hosts, or that type, paste or publish commands that fetch
   URLs.
 
 ### End-to-end tests (`tests/end_to_end`)
