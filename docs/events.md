@@ -46,7 +46,7 @@ first 100.
 | `authentication.attempt` | Credentials are submitted | `method`, `username`, `password` (nullable), `target` (nullable), `key_fingerprint` (nullable), `domain` (nullable), `workstation` (nullable), `credential_hash` (nullable) |
 | `authentication.success` | A simulated login is accepted | `method`, `username` |
 | `command.executed` | A command is submitted to a simulated system | `command`, `working_directory` (nullable), `prompt` (nullable) |
-| `request.received` | An application request is parsed | `method`, `target`, `path`, `query`, `http_version`, `host`, `user_agent`, `headers` (list of `[name, value]`), `body_size`, `body_sha256`, `body_preview`, `body_truncated` |
+| `request.received` | An HTTP or CoAP request is parsed | `method`, `target`, `path`, `query`, `http_version`, `host`, `user_agent`, `headers` (list of `[name, value]`), `body_size`, `body_sha256`, `body_preview`, `body_truncated` |
 | `file.uploaded` | A client sends a file | `filename`, `size`, `sha256`, `content_type`, `truncated` |
 | `file.downloaded` | A client retrieves a file or reads a decoy mail message | same as `file.uploaded` |
 | `protocol.violation` | Input violates the protocol | `reason`, `detail`, `raw_preview` |
@@ -90,6 +90,8 @@ Field notes:
   Windows version in the client's NTLM messages, the build and settings an RDP client
   sends without NLA, the version line of a VNC client, and the protocol version and
   client identifier of an MQTT client.
+- `request.received` describes a CoAP request with the fields of an HTTP one; see [the
+  CoAP honeypot](protocols/coap.md#events).
 - `query.received` is described in [the DNS honeypot](protocols/dns.md#events).
 - `database.query` is described [below](#database-queries).
 - `email.received` is described [below](#email-messages).
