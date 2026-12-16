@@ -13,6 +13,7 @@ import binascii
 import hashlib
 import http
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from email.utils import formatdate
 from typing import Protocol
@@ -178,6 +179,10 @@ class HTTPServer:
         """The response to a request that cannot be served."""
         raise NotImplementedError
 
+    def malformed_response(self) -> bytes | None:
+        """Raw answer to a request that cannot be parsed, instead of :meth:`error`."""
+        return None
+
     def response_headers(self, response: Response, *, keep_alive: bool) -> list[tuple[str, str]]:
         headers = [
             ("Date", formatdate(usegmt=True)),
@@ -289,16 +294,17 @@ class HTTPServer:
         session: Session,
         *,
         form_fields: tuple[tuple[str, str], ...] = (),
+        tags: Sequence[str] = (),
     ) -> Event:
         """Emit ``request.received`` and the findings and enumerations of the request.
 
         ``form_fields`` are the fields of a multipart form, which the detection rules
-        read in addition to the raw body.
+        read in addition to the raw body. ``tags`` are added to the event's tags.
         """
         content_type = media_type(request.header("content-type") or "")
-        tags = identify_tools(request.header("user-agent"))
+        all_tags = [*tags, *identify_tools(request.header("user-agent"))]
         if request.absolute_form:
-            tags.append("proxy-request")
+            all_tags.append("proxy-request")
         received = session.emit(
             EventType.REQUEST_RECEIVED,
             {
@@ -319,7 +325,7 @@ class HTTPServer:
                 ),
                 "body_truncated": request.body_truncated,
             },
-            tags=tags,
+            tags=all_tags,
         )
 
         view = RequestView(
@@ -412,6 +418,10 @@ class HTTPServer:
             },
         )
         if connection.at_eof or conn.our_state not in (h11.IDLE, h11.SEND_RESPONSE):
+            return
+        malformed = self.malformed_response()
+        if malformed is not None:
+            await connection.write(malformed)
             return
         await self._send(
             conn,
