@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import secrets
 import socket
 from collections.abc import Callable, Sequence
 
@@ -70,10 +71,22 @@ def make_event(event_type: EventType = EventType.REQUEST_RECEIVED, **overrides: 
     return Event.model_validate(fields)
 
 
-def free_port(kind: int = socket.SOCK_STREAM) -> int:
-    with socket.socket(socket.AF_INET, kind) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
+def free_port() -> int:
+    """A port that is free over both TCP and UDP.
+
+    It lies below the ports the system hands out by itself, so another program is
+    unlikely to be given it before the test uses it.
+    """
+    for _ in range(100):
+        port = 20_000 + secrets.randbelow(10_000)
+        try:
+            for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+                with socket.socket(socket.AF_INET, kind) as sock:
+                    sock.bind(("127.0.0.1", port))
+        except OSError:
+            continue
+        return port
+    raise RuntimeError("no free port found")
 
 
 async def exchange(

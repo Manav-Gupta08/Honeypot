@@ -69,7 +69,7 @@ def dns_query(port: int) -> bytes:
 
 
 def test_remote_access_and_dns(tmp_path: Path) -> None:
-    telnet_port, ssh_port, dns_port = free_port(), free_port(), free_port(socket.SOCK_DGRAM)
+    telnet_port, ssh_port, dns_port = free_port(), free_port(), free_port()
     (tmp_path / "honeypot.yaml").write_text(
         "sensor:\n"
         "  id: e2e-remote\n"

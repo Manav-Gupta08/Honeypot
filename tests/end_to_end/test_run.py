@@ -32,7 +32,9 @@ def wait_until_healthy(process: subprocess.Popen[str], cwd: Path) -> None:
         if honeypot("health", "--status-file", "data/status.json", cwd=cwd).returncode == 0:
             return
         time.sleep(0.2)
-    raise AssertionError("honeypot did not become healthy")
+    status = cwd / "data/status.json"
+    detail = status.read_text() if status.exists() else "no status file"
+    raise AssertionError(f"honeypot did not become healthy: {detail}")
 
 
 def test_run_record_and_inspect(tmp_path: Path) -> None:
