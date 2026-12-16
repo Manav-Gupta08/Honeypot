@@ -84,11 +84,13 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
         "smtp",
         "ssh",
         "telnet",
+        "upnp",
         "vnc",
     ]
     assert "http/tcp:8080" in rows["http"]
     assert "postgresql/tcp:5432" in rows["postgresql"]
     assert "dns/udp:5053, dns/tcp:5053" in rows["dns"]
+    assert "ssdp/udp:1900, upnp/tcp:5000" in rows["upnp"]
 
 
 def test_plugins_show(capsys: pytest.CaptureFixture[str]) -> None:
