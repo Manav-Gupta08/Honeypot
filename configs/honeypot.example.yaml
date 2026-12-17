@@ -299,6 +299,26 @@ honeypots:
       #     resource_type: temperature
       #   - {path: actuators/light, payload: "on", writable: true}
 
+  # Home router with UPnP: SSDP discovery, and port mappings that forward nothing.
+  - plugin: upnp
+    name: upnp
+    listen:
+      # Each entry names its protocol: an entry without one would serve both.
+      - host: 127.0.0.1
+        port: 1900
+        protocol: ssdp
+      - host: 127.0.0.1
+        port: 5000
+        protocol: upnp
+    settings:
+      server: Linux/3.4.11 UPnP/1.0 MiniUPnPd/1.7
+      friendly_name: Home Router
+      advertised_address: 192.168.1.1 # where discovery says the description is
+      external_address: 203.0.113.24  # the public address the router claims to have
+      # uuid: 5f0e4a3c-1111-4222-8333-0123456789ab  # random at every start if unset
+      # port_mappings:               # replaces the default mappings
+      #   - {external_port: 8080, internal_client: 192.168.1.64, internal_port: 80}
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns

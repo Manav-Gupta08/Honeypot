@@ -131,6 +131,16 @@ honeypots:
       connection_rate_per_source: 50
       connection_burst_per_source: 100
 
+  - plugin: upnp
+    name: upnp
+    listen:
+      - host: 0.0.0.0
+        port: 1900
+        protocol: ssdp
+      - host: 0.0.0.0
+        port: 5000
+        protocol: upnp
+
   - plugin: redis
     name: redis
     listen:
