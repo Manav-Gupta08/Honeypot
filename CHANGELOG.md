@@ -53,6 +53,10 @@ All notable changes to this project are documented in this file. The format foll
   discovery, device control, firmware updates, download commands, path traversal and
   proxy requests are recognised. Replies are split into blocks that fit the
   amplification guard.
+- UPnP honeypot that looks like MiniUPnPd: SSDP discovery, and a device description,
+  port mappings and event subscriptions over HTTP. Searches and SOAP calls are
+  recorded, and proxy mappings, command injection, CallStranger callbacks and libupnp
+  overflows are recognised. Nothing is forwarded.
 - Event schema 1.3: the `email.received` event, and the `domain`, `workstation` and
   `credential_hash` fields of `authentication.attempt`. Events of versions 1.0 to 1.2
   are still read.

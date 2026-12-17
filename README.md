@@ -9,10 +9,11 @@ limiting, sessions, health reporting and event delivery. Adding a service theref
 means writing protocol behaviour, not infrastructure.
 
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
-> SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, DNS, MySQL,
-> PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested. Further
-> protocols, analytics, a dashboard and distributed deployment are planned; see the
-> [roadmap](docs/roadmap.md). Only features described as implemented below exist.
+> SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
+> MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested.
+> Further protocols, analytics, a dashboard and distributed deployment are planned;
+> see the [roadmap](docs/roadmap.md). Only features described as implemented below
+> exist.
 
 ## What works today
 
@@ -75,6 +76,10 @@ means writing protocol behaviour, not infrastructure.
   firmware anyone can read or change over UDP. It records requests and uploads, and
   recognises discovery, device control, firmware updates and proxy requests. Long
   replies are split into blocks, so it is of little use for reflection attacks.
+- **UPnP honeypot** (level 2): a home router found over SSDP, whose port mappings
+  anyone can read and change over SOAP. It records every call, and recognises
+  mappings that would make it a proxy, command injection and callback abuse. It
+  forwards nothing.
 - **DNS honeypot** (level 2): an authoritative-only server over UDP and TCP that
   records queries and recognises zone transfers, fingerprinting and open resolver
   probes. It never recurses, and its UDP replies are bounded against amplification.
@@ -184,6 +189,7 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [VNC honeypot](docs/protocols/vnc.md) | Passwords, keystrokes and clipboard text |
 | [MQTT honeypot](docs/protocols/mqtt.md) | Logins, decoy devices, messages and device takeover |
 | [CoAP honeypot](docs/protocols/coap.md) | Decoy resources, uploads and the amplification guard |
+| [UPnP honeypot](docs/protocols/upnp.md) | SSDP discovery, port mappings and router exploits |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
