@@ -107,6 +107,17 @@ class OutboundGuard:
         monkeypatch.setattr(socket.socket, "connect", connect)
 
 
+async def http_exchange(port: int, request: bytes) -> bytes:
+    """Send a request that asks to close the connection, and return the answer."""
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    writer.write(request)
+    await writer.drain()
+    answer = await asyncio.wait_for(reader.read(), 5)
+    writer.close()
+    await writer.wait_closed()
+    return answer
+
+
 def test_shell_network_commands_stay_inside(monkeypatch: pytest.MonkeyPatch) -> None:
     guard = OutboundGuard(monkeypatch)
     shell = Shell(load_builtin_system_profile("ubuntu-server"))
@@ -167,6 +178,7 @@ async def test_remote_and_dns_honeypots_make_no_outbound_connections(
                 {"plugin": "vnc", "listen": loopback, "settings": {"authentication": "none"}},
                 {"plugin": "mqtt", "listen": loopback},
                 {"plugin": "coap", "listen": loopback},
+                {"plugin": "upnp", "listen": loopback},
             ]
         },
         base_dir=tmp_path,
@@ -340,6 +352,29 @@ async def test_remote_and_dns_honeypots_make_no_outbound_connections(
         transport.sendto(b"\x40\x01\x00\x01\xdd\x16" + bytes([len(url) - 13]) + url)
         transport.sendto(b"\x40\x03\x00\x02\xb8firmware\xffwget " + url)
         transport.close()
+
+        # UPnP: a mapping to another host, a mapping to a name, and a foreign callback.
+        for client_host in (b"203.0.113.9", b"attacker.example"):
+            body = (
+                b'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
+                b"<AddPortMapping><NewExternalPort>81</NewExternalPort>"
+                b"<NewProtocol>TCP</NewProtocol><NewInternalPort>80</NewInternalPort>"
+                b"<NewInternalClient>" + client_host + b"</NewInternalClient>"
+                b"</AddPortMapping></s:Body></s:Envelope>"
+            )
+            answer = await http_exchange(
+                ports["upnp"]["tcp"],
+                b"POST /ctl/IPConn HTTP/1.1\r\nHost: x\r\nConnection: close\r\n"
+                b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body,
+            )
+            assert answer.startswith(b"HTTP/1.1 " + (b"200" if b"203" in client_host else b"500"))
+        for callback in (b"http://203.0.113.9/", b"http://attacker.example/"):
+            answer = await http_exchange(
+                ports["upnp"]["tcp"],
+                b"SUBSCRIBE /evt/IPConn HTTP/1.1\r\nHost: x\r\nConnection: close\r\n"
+                b"NT: upnp:event\r\nCALLBACK: <" + callback + b">\r\n\r\n",
+            )
+            assert answer.startswith(b"HTTP/1.1 412")
 
         # DNS: recursive queries for names outside the served zones.
         for name in (b"\x08attacker\x07example\x00", b"\x03www\x06google\x03com\x00"):

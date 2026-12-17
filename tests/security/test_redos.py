@@ -19,6 +19,8 @@ from honeypot.deception.infrastructure.dns import zone
 from honeypot.deception.iot import common as iot_common
 from honeypot.deception.iot.coap import rules as coap_rules
 from honeypot.deception.iot.mqtt import rules as mqtt_rules
+from honeypot.deception.iot.upnp import plugin as upnp_plugin
+from honeypot.deception.iot.upnp import rules as upnp_rules
 from honeypot.deception.mail import mailbox as mail_mailbox
 from honeypot.deception.mail import message as mail_message
 from honeypot.deception.mail.imap import parser as imap_parser
@@ -113,6 +115,8 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         iot_common,
         mqtt_rules,
         coap_rules,
+        upnp_plugin,
+        upnp_rules,
     )
     for module in modules:
         for attribute, value in vars(module).items():
