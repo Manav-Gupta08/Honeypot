@@ -62,6 +62,8 @@ src/honeypot/
                    MQTT honeypot: codec, detection rules and the broker
   deception/iot/coap/
                    CoAP honeypot: codec, detection rules and the device
+  deception/iot/upnp/
+                   UPnP honeypot: SSDP, SOAP, detection rules and the router
   deception/infrastructure/
                    DNS honeypot
   deception/database/

@@ -55,6 +55,8 @@ Pure logic, without sockets:
   formats and keyboard handling,
 - MQTT's packets, properties, topic filters and matching, and its detection rules,
 - CoAP's messages, options, blocks and resource filters, and its detection rules,
+- SSDP and SOAP messages, the UPnP router's descriptions, actions and port mappings,
+  and its detection rules,
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
@@ -111,6 +113,9 @@ Real sockets on loopback:
 - **CoAP honeypot** with the aiocoap client and raw datagrams: discovery, reading and
   changing resources, transfers in blocks both ways, the amplification guard,
   retransmissions, every error code, proxy requests and malformed messages.
+- **UPnP honeypot** with raw datagrams and HTTP requests: searches, the amplification
+  guard, following the description, port mappings, subscriptions, router exploits and
+  malformed messages.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -132,8 +137,8 @@ Real sockets on loopback:
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
   commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP, VNC,
-  MQTT and CoAP sessions that ask for forwarding, active mode, recursion, mail
-  relaying, proxying, shares or servers on other hosts, or that type, paste or publish commands that fetch
+  MQTT, CoAP and UPnP sessions that ask for forwarding, active mode, recursion, mail
+  relaying, proxying, callbacks, shares or servers on other hosts, or that type, paste or publish commands that fetch
   URLs.
 
 ### End-to-end tests (`tests/end_to_end`)

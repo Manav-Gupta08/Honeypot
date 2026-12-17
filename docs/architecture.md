@@ -48,7 +48,7 @@ complexity, failure modes and debugging cost before there is a need for them.
           | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, SMTP, POP3, |
           | discovery,          |   |  IMAP, SMB, RDP, VNC, DNS, MySQL,    |
           | validation, order   |   |  PostgreSQL, Redis, MongoDB,         |
-          +---------------------+   |  Elasticsearch, MQTT, CoAP           |
+          +---------------------+   |  Elasticsearch, MQTT, CoAP, UPnP     |
                                     |  built on NetworkHoneypot            |
                                     +--------+-----------------------------+
                                              | PluginContext (restricted)
@@ -96,7 +96,7 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.deception.files` | The SMB honeypot: SMB2, DCE/RPC for the server service, and the per-connection share trees |
 | `honeypot.deception.ntlm` | NTLM and SPNEGO messages as a server sees them, shared by the SMB and RDP honeypots |
 | `honeypot.deception.windows` | The names, version and clock of the imitated Windows host, shared by the SMB and RDP honeypots |
-| `honeypot.deception.iot` | The MQTT and CoAP honeypots, each with its codec, detection rules and server, and the payload handling they share |
+| `honeypot.deception.iot` | The MQTT, CoAP and UPnP honeypots, each with its codec, detection rules and server, and the payload handling they share |
 | `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
 | `honeypot.deception.database` | The database honeypots: per-source state and quotas, an SQL lexer, parser and engine shared by MySQL and PostgreSQL, each protocol's codec and commands, SCRAM and generated TLS certificates |
 | `honeypot.cli` | Command-line interface |
@@ -313,12 +313,21 @@ source nothing.
 everything in more round trips. A client that does not support it sees only the
 start of a long resource.
 
+**D24. A UPnP router that forwards nothing.** Attackers use exposed UPnP to turn
+routers into proxies and to open ports to hosts behind them. The UPnP honeypot accepts
+such port mappings and lists them afterwards, but keeps them only in memory. It
+accepts event subscriptions and never sends an event, and it refuses host names it
+would have to resolve.
+*Consequence:* an attacker who checks a mapping by connecting to it finds the port
+closed, and a subscriber never gets the first event UPnP promises. Both reveal the
+decoy, but only after the attempt is recorded.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
 |---|---|---|
 | 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
-| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop, the MQTT broker, the CoAP device) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop, the MQTT broker, the CoAP device, the UPnP router) |
 | 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP) |
 | 4 | Disposable, isolated real environment | Planned |
 
@@ -335,13 +344,13 @@ intelligence layer:
   and audit logging; plugin and deployment management. *Planned.*
 - **Deception plane:**
   - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT,
-    CoAP and more),
+    CoAP, UPnP and more),
   - database, IoT, industrial control system and cloud decoys,
   - malware collection,
   - client honeypots.
 
-  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, DNS and the
-  MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented; the rest
+  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS
+  and the MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented; the rest
   planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*
