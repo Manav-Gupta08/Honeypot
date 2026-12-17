@@ -130,12 +130,14 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] CoAP: a device with readable and writable resources that records requests and
       uploads, recognises discovery, device control, firmware updates, download
       commands and proxy requests, and splits long replies to limit amplification
-- [ ] UPnP and SSDP
+- [x] UPnP and SSDP: a home router that records searches and SOAP calls, accepts port
+      mappings without forwarding anything, and recognises proxy mappings, command
+      injection, callback abuse and libupnp exploits
 - [ ] Device web interfaces
 
 ### Later phases
 
-- [ ] Phase 6: MQTT and CoAP (done); UPnP; device web interfaces
+- [ ] Phase 6: MQTT, CoAP and UPnP (done); device web interfaces
 - [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
 - [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
 - [ ] Phase 9: quarantined sample storage, static analysis, YARA scanning
