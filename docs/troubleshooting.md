@@ -188,6 +188,13 @@
   no answer the first time because of the amplification guard; clients repeat it.
   See [the CoAP honeypot](protocols/coap.md#the-amplification-guard).
 
+**UPnP programs on the network do not find the router**
+
+: They search by multicast, which the honeypot does not receive. It answers searches
+  sent to its own address. If a client finds the router but cannot read its
+  description, set `advertised_address` to an address the client can reach. See
+  [discovery](protocols/upnp.md#discovery).
+
 **A VNC viewer shows a screen of one colour**
 
 : That is the desktop: nothing on it reacts. What is typed on it and pasted to it is

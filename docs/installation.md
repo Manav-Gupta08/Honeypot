@@ -48,7 +48,8 @@ The image:
   2121 with passive ports 30000 to 30009, SMTP on 2525, POP3 on 2110, IMAP on 2143,
   SMB on 2445 and 2139, DNS on 5053 over UDP and TCP, and MQTT, RDP, VNC, MySQL,
   PostgreSQL, Redis, Elasticsearch and MongoDB on their standard ports 1883, 3389,
-  5900, 3306, 5432, 6379, 9200 and 27017, and CoAP on 5683 over UDP,
+  5900, 3306, 5432, 6379, 9200 and 27017, CoAP on 5683 over UDP,
+  and UPnP on 1900 over UDP and 5000 over TCP,
 - keeps all state in the `/var/lib/honeypot` volume.
 
 To use your own configuration, mount it over `/etc/honeypot/honeypot.yaml`. Any

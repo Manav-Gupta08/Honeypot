@@ -67,8 +67,10 @@ or any host directory other than configuration into the container.
 | 143/tcp | IMAP | 2143 |
 | 445/tcp | SMB | 2445 |
 | 1883/tcp | MQTT | 1883 |
+| 1900/udp | SSDP (UPnP) | 1900 |
 | 3306/tcp | MySQL | 3306 |
 | 3389/tcp | RDP | 3389 |
+| 5000/tcp | UPnP | 5000 |
 | 5432/tcp | PostgreSQL | 5432 |
 | 5683/udp | CoAP | 5683 |
 | 5900/tcp | VNC | 5900 |
