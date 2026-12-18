@@ -37,6 +37,30 @@ def test_lists_pipelines_and_operators() -> None:
     assert len(second.pipelines[0].commands) == 2
 
 
+def test_lines_are_separate_commands() -> None:
+    assert len(parse("echo a # comment\r\necho b\n\n")) == 2
+    assert len(parse("echo a &&\necho b |\ncat")) == 1
+    assert len(parse("(\necho a\n)\necho b")) == 2
+    ((echo, quoted),) = words("echo 'a\nb'")
+    assert (echo.source, quoted.source) == ("echo", "a\nb")
+    loop = [[word.source for word in command] for command in words("for i in 1\ndo\nid\ndone")]
+    assert loop == [["for", "i", "in", "1"], ["do", "id"], ["done"]]
+
+
+def test_here_documents_become_input() -> None:
+    lists = parse("cat <<E >x\none\n two\nE\nid")
+    assert len(lists) == 2
+    here, target = lists[0].pipelines[0].commands[0].redirections
+    assert (here.operator, here.target.source) == ("<<<", "one\n two")
+    assert target.target.source == "x"
+    ((indented,),) = [
+        and_or.pipelines[0].commands[0].redirections for and_or in parse("cat <<-'E'\n\ta\n\tE")
+    ]
+    assert indented.target.source == "a"
+    # Without a body there is nothing to read.
+    assert parse("cat <<E")[0].pipelines[0].commands[0].redirections[0].operator == "<<"
+
+
 def test_quoting_is_kept_for_expansion() -> None:
     ((echo, double, single, plain),) = words("""echo "a $HOME b" 'c $d' e""")
     assert echo.literal == "echo"

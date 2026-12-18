@@ -1,9 +1,10 @@
 """Parser for the subset of shell syntax the emulator understands.
 
-The parser turns one input line into lists, and-or chains, pipelines and simple
-commands. Words keep their quoting so that expansion can happen later, when
-variables and command output are known. Control structures (``if``, ``for``,
-``while`` ...) are not parsed: their keywords are handled when commands run.
+The parser turns one input line, or the lines of a command sent as a whole, into
+lists, and-or chains, pipelines and simple commands. Words keep their quoting so that
+expansion can happen later, when variables and command output are known. Control
+structures (``if``, ``for``, ``while`` ...) are not parsed: their keywords are handled
+when commands run.
 
 Everything is bounded: line length, number of commands and nesting of command
 substitutions, so hostile input cannot make parsing expensive.
@@ -20,7 +21,9 @@ MAX_WORDS = 256
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 _SPECIAL_PARAMETERS = frozenset("?$#@*!0123456789-")
 _OPERATORS = ("&&", "||", ";;", ";", "&", "|", "(", ")")
-_REDIRECTIONS = ("<<<", "<<", "&>>", "&>", ">>", ">&", ">|", "<&", ">", "<")
+_OPENING_KEYWORDS = frozenset({"do", "then", "else", "{"})
+"""Keywords that a command follows, on the same line or the next."""
+_REDIRECTIONS = ("<<<", "<<-", "<<", "&>>", "&>", ">>", ">&", ">|", "<&", ">", "<")
 
 
 class ShellSyntaxError(Exception):
@@ -86,7 +89,7 @@ class Word:
 @dataclass(frozen=True)
 class Redirection:
     operator: str
-    """One of ``>``, ``>>``, ``<``, ``<<``, ``<<<``, ``&>``, ``&>>``, ``>&``, ``<&``."""
+    """One of ``>``, ``>>``, ``<``, ``<<``, ``<<-``, ``<<<``, ``&>``, ``&>>``, ``>&``, ``<&``."""
     fd: int
     target: Word
 
@@ -200,6 +203,10 @@ def _parse_tokens(tokens: list[_Token]) -> list[AndOr]:
             operators.append("&&" if value == "&&" else "||")
             pending = value
         elif value in (";", "&"):
+            before = tokens[index - 2] if index > 1 else None
+            if before == _Operator(")") and not (current.words or current.redirections):
+                # The command in the parentheses has already ended.
+                continue
             finish_list(value, background=value == "&")
             pending = None
     if pending is not None:
@@ -219,16 +226,23 @@ class _Lexer:
         self.segments: list[Segment] = []
         self.buffer: list[str] = []
         self.in_word = False
+        self.line_start = 0
+        """Index of the first token of the current line."""
 
     def tokens(self) -> list[_Token]:
         text = self.text
         while self.position < len(text):
             char = text[self.position]
-            if char in " \t\r\n":
+            if char in " \t\r":
                 self._end_word()
                 self.position += 1
+            elif char == "\n":
+                self._end_word()
+                self.position += 1
+                self._end_line()
             elif char == "#" and not self.in_word:
-                break
+                end = text.find("\n", self.position)
+                self.position = len(text) if end < 0 else end
             elif char == "'":
                 self._single_quoted()
             elif char == '"':
@@ -246,6 +260,48 @@ class _Lexer:
                 self.position += 1
         self._end_word()
         return self.result
+
+    # Lines
+
+    def _end_line(self) -> None:
+        """Read here-documents and end the command, unless it continues."""
+        for index in range(self.line_start, len(self.result) - 1):
+            token = self.result[index]
+            delimiter = self.result[index + 1]
+            if (
+                isinstance(token, _Redirect)
+                and token.operator in ("<<", "<<-")
+                and isinstance(delimiter, Word)
+            ):
+                body = self._here_document(delimiter.source, tabs=token.operator == "<<-")
+                if body is not None:
+                    # A here-string adds the final newline itself.
+                    self.result[index] = _Redirect("<<<", token.fd)
+                    self.result[index + 1] = Word((Literal_(body, True),))
+        if self.result and not self._continues():
+            self.result.append(_Operator(";"))
+        self.line_start = len(self.result)
+
+    def _here_document(self, delimiter: str, *, tabs: bool) -> str | None:
+        """The lines up to the delimiter, or ``None`` if there are none."""
+        lines = []
+        while self.position < len(self.text):
+            line, _, _ = self.text[self.position :].partition("\n")
+            self.position += len(line) + 1
+            line = line.lstrip("\t") if tabs else line
+            if line == delimiter:
+                break
+            lines.append(line)
+        return "\n".join(lines) if lines else None
+
+    def _continues(self) -> bool:
+        """Whether the command goes on after the end of this line."""
+        last = self.result[-1]
+        if isinstance(last, _Operator):
+            return last.value != ")"
+        before = self.result[-2] if len(self.result) > 1 else None
+        starts = before is None or isinstance(before, _Operator)
+        return isinstance(last, Word) and starts and last.literal in _OPENING_KEYWORDS
 
     # Words
 
