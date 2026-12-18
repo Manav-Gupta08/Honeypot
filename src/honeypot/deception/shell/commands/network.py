@@ -46,8 +46,91 @@ def _urls(operands: list[str]) -> list[str]:
     return [operand for operand in operands if operand and not operand.startswith("-")]
 
 
+def _busybox_banner(invocation: Invocation) -> str:
+    """The first line of BusyBox's usage messages."""
+    profile = invocation.shell.profile
+    built = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(profile.kernel_build_time))
+    return f"BusyBox v{profile.definition.busybox or '1.30.1'} ({built}) multi-call binary.\n"
+
+
+_DOWNLOAD_USAGE = {
+    "wget": (
+        "wget [-cqS] [--spider] [-O FILE] [-o LOGFILE] [--header STR]\n"
+        "\t[--post-data STR | --post-file FILE] [-Y on/off]\n"
+        "\t[--no-check-certificate] [-P DIR] [-U AGENT] [-T SEC] URL...\n\n"
+        "Retrieve files via HTTP or FTP\n"
+    ),
+    "tftp": "tftp [OPTIONS] HOST [PORT]\n\nTransfer a file from/to tftp server\n",
+    "ftpget": ("ftpget [OPTIONS] HOST [LOCAL_FILE] REMOTE_FILE\n\nDownload a file via FTP\n"),
+}
+
+
+def _busybox_download(invocation: Invocation, applet: str, args: list[str]) -> int:
+    """How BusyBox's download tools fail without outbound access."""
+    invocation.tag("command:download")
+    if applet == "wget":
+        _, operands = split_options(args, "OPTU")
+        target = next(iter(_urls(operands)), "")
+    else:
+        target = next((arg for arg in args if not arg.startswith("-") and "." in arg), "")
+    if not target:
+        invocation.err(f"{_busybox_banner(invocation)}\nUsage: {_DOWNLOAD_USAGE[applet]}")
+        return 1
+    url = target if "://" in target else f"http://{target}"
+    host = _host(url) if applet == "wget" else target
+    if not _is_address(host):
+        invocation.err(f"{applet}: bad address '{host}'\n")
+    elif applet == "tftp":
+        invocation.err("tftp: timeout\n")
+    else:
+        if applet == "wget":
+            shown = urlsplit(url).netloc.rpartition("@")[2]
+            invocation.err(f"Connecting to {shown} ({host}:{_port(url, 80)})\n")
+        invocation.err(f"{applet}: can't connect to remote host ({host}): Connection refused\n")
+    return 1
+
+
+@command("tftp", "ftpget")
+def busybox_transfer(invocation: Invocation) -> int:
+    return _busybox_download(invocation, invocation.name, invocation.args[1:])
+
+
+@command("ifconfig")
+def ifconfig(invocation: Invocation) -> int:
+    network = invocation.shell.profile.definition.network
+    interface = ipaddress.ip_interface(f"{network.address}/{network.prefix}")
+    invocation.out(
+        f"{network.interface:<9} Link encap:Ethernet  HWaddr {network.mac.upper()}  \n"
+        f"          inet addr:{network.address}  Bcast:{interface.network.broadcast_address}  "
+        f"Mask:{interface.netmask}\n"
+        f"          UP BROADCAST RUNNING MULTICAST  MTU:{network.mtu}  Metric:1\n\n"
+        "lo        Link encap:Local Loopback  \n"
+        "          inet addr:127.0.0.1  Mask:255.0.0.0\n"
+        "          UP LOOPBACK RUNNING  MTU:65536  Metric:1\n\n"
+    )
+    return 0
+
+
+@command("route")
+def route(invocation: Invocation) -> int:
+    network = invocation.shell.profile.definition.network
+    interface = ipaddress.ip_interface(f"{network.address}/{network.prefix}")
+    anywhere = str(ipaddress.IPv4Address(0))
+    invocation.out(
+        "Kernel IP routing table\n"
+        "Destination     Gateway         Genmask         Flags Metric Ref    Use Iface\n"
+        f"{anywhere:<15} {network.gateway:<15} {anywhere:<15} UG    0      0        0 "
+        f"{network.interface}\n"
+        f"{interface.network.network_address!s:<15} {anywhere:<15} {interface.netmask!s:<15} "
+        f"U     0      0        0 {network.interface}\n"
+    )
+    return 0
+
+
 @command("wget")
 def wget(invocation: Invocation) -> int:
+    if invocation.shell.ash:
+        return _busybox_download(invocation, "wget", invocation.args[1:])
     options, operands = split_options(
         invocation.args[1:],
         "OPotTUe",
@@ -128,12 +211,37 @@ def ping(invocation: Invocation) -> int:
     if not operands:
         invocation.err("ping: usage error: Destination address required\n")
         return 1
-    host = operands[-1]
+    ash = invocation.shell.ash
+    host = operands[0] if ash else operands[-1]
     if not _is_address(host):
+        if ash:
+            invocation.err(f"ping: bad address '{host}'\n")
+            return 1
         invocation.err(f"ping: {host}: Temporary failure in name resolution\n")
         return 2
     count = options.get("c", "4")
     sent = int(count) if count.isdigit() and 0 < int(count) <= 100 else 4
+    if ash:
+        address = invocation.shell.profile.definition.network.address
+        if host == address or host.startswith("127."):
+            times = [0.18 + index * 37 % 60 / 1000 for index in range(sent)]
+            replies = "".join(
+                f"64 bytes from {host}: seq={index} ttl=64 time={value:.3f} ms\n"
+                for index, value in enumerate(times)
+            )
+            average = sum(times) / sent
+            invocation.out(
+                f"PING {host} ({host}): 56 data bytes\n{replies}\n"
+                f"--- {host} ping statistics ---\n"
+                f"{sent} packets transmitted, {sent} packets received, 0% packet loss\n"
+                f"round-trip min/avg/max = {min(times):.3f}/{average:.3f}/{max(times):.3f} ms\n"
+            )
+            return 0
+        invocation.out(
+            f"PING {host} ({host}): 56 data bytes\n\n--- {host} ping statistics ---\n"
+            f"{sent} packets transmitted, 0 packets received, 100% packet loss\n"
+        )
+        return 1
     invocation.out(
         f"PING {host} ({host}) 56(84) bytes of data.\n\n--- {host} ping statistics ---\n"
         f"{sent} packets transmitted, 0 received, 100% packet loss, time {sent * 1000 - 990}ms\n\n"
@@ -375,12 +483,29 @@ _BUSYBOX_APPLETS = (
     "touch",
     "ln",
     "wc",
+    "ifconfig",
+    "route",
 )
 
 
 @command("busybox")
 def busybox(invocation: Invocation) -> int:
     args = invocation.args[1:]
+    version = invocation.shell.profile.definition.busybox
+    if not args and version is not None:
+        invocation.out(
+            f"{_busybox_banner(invocation)}"
+            "BusyBox is copyrighted by many authors between 1998-2015.\n"
+            "Licensed under GPLv2. See source distribution for detailed\n"
+            "copyright notices.\n\n"
+            "Usage: busybox [function [arguments]...]\n"
+            "   or: busybox --list[-full]\n"
+            "   or: busybox --install [-s] [DIR]\n"
+            "   or: function [arguments]...\n\n"
+            "\tBusyBox is a multi-call binary that combines many common Unix\n"
+            "\tutilities into a single executable.\n"
+        )
+        return 0
     if not args:
         invocation.out(
             "BusyBox v1.30.1 (Ubuntu 1:1.30.1-4ubuntu6.4) multi-call binary.\n"
@@ -394,24 +519,8 @@ def busybox(invocation: Invocation) -> int:
     if applet not in _BUSYBOX_APPLETS:
         invocation.err(f"{applet}: applet not found\n")
         return 127
-    if applet in ("tftp", "ftpget"):
-        invocation.tag("command:download")
-        host = next((arg for arg in args[1:] if not arg.startswith("-") and "." in arg), "")
-        invocation.err(f"{applet}: bad address '{host}'\n")
-        return 1
-    if applet == "wget":
-        invocation.tag("command:download")
-        url = next((arg for arg in args[1:] if not arg.startswith("-")), "")
-        host = _host(url if "://" in url else f"http://{url}")
-        if _is_address(host):
-            port = _port(url if "://" in url else f"http://{url}", 80)
-            invocation.err(
-                f"Connecting to {host} ({host}:{port})\n"
-                f"wget: can't connect to remote host ({host}): Connection refused\n"
-            )
-        else:
-            invocation.err(f"wget: bad address '{host}'\n")
-        return 1
+    if applet in ("tftp", "ftpget", "wget"):
+        return _busybox_download(invocation, applet, args[1:])
     spec = COMMANDS.get(applet)
     if spec is None or invocation.depth >= MAX_DEPTH:
         return 0

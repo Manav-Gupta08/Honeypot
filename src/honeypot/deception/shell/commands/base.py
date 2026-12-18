@@ -219,6 +219,7 @@ _RECON = frozenset(
         "groups",
         "ifconfig",
         "netstat",
+        "route",
         "arch",
     }
 )

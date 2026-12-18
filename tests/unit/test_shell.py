@@ -224,3 +224,62 @@ def test_quota_limits_writes(make_shell: ShellFactory) -> None:
     assert run(small, "head -c 2000 /dev/zero > /tmp/big") == (
         "-bash: /tmp/big: No space left on device\n"
     )
+
+
+# Embedded systems
+
+
+@pytest.fixture
+def device(records: list[CommandRecord]) -> Shell:
+    profile = load_builtin_system_profile("embedded-linux")
+    return Shell(profile, interactive=False, on_command=records.append)
+
+
+def test_embedded_shell_looks_like_busybox(device: Shell) -> None:
+    assert run(device, "echo $0 $SHELL $BASH_VERSION") == "sh /bin/sh\n"
+    assert run(device, "bash") == "sh: bash: not found\n"
+    assert run(device, "./x") == "sh: ./x: not found\n"
+    assert run(device, "/bin") == "sh: /bin: Permission denied\n"
+    assert run(device, "cd /x") == "sh: cd: line 0: can't cd to /x: No such file or directory\n"
+    assert run(device, "cat /x") == "cat: can't open '/x': No such file or directory\n"
+    assert run(device, "ls /x") == "ls: /x: No such file or directory\n"
+    assert run(device, "busybox").startswith("BusyBox v1.36.1 (")
+    assert run(device, "/bin/busybox MIRAI") == "MIRAI: applet not found\n"
+    assert run(device, "uname -a").endswith(" mips GNU/Linux\n")
+    prompt = Shell(device.profile)
+    assert prompt.prompt() == "~ # "
+    prompt.feed("cd /tmp")
+    assert prompt.prompt() == "/tmp # "
+
+
+def test_embedded_tools_do_not_mention_ubuntu(device: Shell) -> None:
+    commands = "dmesg; mount; df; df -h; free; top; ps; ifconfig; route; uname -a; env; uptime"
+    output = run(device, commands + "; cat /etc/* /proc/version /proc/mounts")
+    for word in ("ubuntu", "bash", "ext4", "intel", "sshd", "not found"):
+        assert word not in output.lower()
+    assert run(device, "ps").startswith("  PID USER       VSZ STAT COMMAND\n    1 root      1496 S")
+    assert "Mem: " in run(device, "top").splitlines()[0]
+    assert "/dev/root on / type jffs2 (rw,relatime)\n" in run(device, "mount")
+    assert "inet addr:192.168.1.1  Bcast:192.168.1.255" in run(device, "ifconfig")
+
+
+def test_embedded_network_tools_only_pretend(device: Shell) -> None:
+    assert run(device, "wget http://198.51.100.9:81/x") == (
+        "Connecting to 198.51.100.9:81 (198.51.100.9:81)\n"
+        "wget: can't connect to remote host (198.51.100.9): Connection refused\n"
+    )
+    assert run(device, "wget http://host.example/x") == "wget: bad address 'host.example'\n"
+    assert run(device, "tftp -g -r x 198.51.100.9") == "tftp: timeout\n"
+    assert run(device, "ftpget 198.51.100.9 a b") == (
+        "ftpget: can't connect to remote host (198.51.100.9): Connection refused\n"
+    )
+    assert "Usage: wget " in run(device, "wget")
+    assert "100% packet loss" in run(device, "ping -c 2 198.51.100.9")
+    assert "2 packets received, 0% packet loss" in run(device, "ping -c 2 192.168.1.1")
+    # The first operand is the host, which attackers use to read command output.
+    assert run(device, "ping $(id)") == "ping: bad address 'uid=0(root)'\n"
+
+
+def test_lines_of_a_command_run_one_by_one(shell: Shell) -> None:
+    assert run(shell, "echo a\necho b") == "a\nb\n"
+    assert run(shell, "cat <<E >/tmp/x\none\ntwo\nE\nwc -l </tmp/x") == "2\n"
