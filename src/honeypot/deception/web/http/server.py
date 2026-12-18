@@ -139,6 +139,43 @@ def request_head_size(event: h11.Request) -> int:
     return size
 
 
+@dataclass(frozen=True)
+class SubmittedForm:
+    """The fields and files of an HTML form."""
+
+    fields: tuple[tuple[str, str], ...] = ()
+    parts: tuple[FormPart, ...] = ()
+    """The parts of a multipart form, plain fields included."""
+
+
+def parse_form(request: HTTPRequest) -> SubmittedForm:
+    """Read the body as an HTML form. Other bodies give an empty form."""
+    header = request.header("content-type") or ""
+    kind = media_type(header)
+    if kind == "application/x-www-form-urlencoded":
+        return SubmittedForm(tuple(parse_urlencoded(request.body)))
+    if kind != "multipart/form-data":
+        return SubmittedForm()
+    parts = parse_multipart(request.body, content_type_parameter(header, "boundary") or "")
+    fields = tuple(
+        (part.name or "", decode_bytes(part.data, 4096)) for part in parts if part.filename is None
+    )
+    return SubmittedForm(fields, tuple(parts))
+
+
+def parse_basic_credentials(request: HTTPRequest) -> tuple[str, str] | None:
+    """The username and password of an ``Authorization: Basic`` header."""
+    authorization = request.header("authorization")
+    if not authorization or authorization[:6].lower() != "basic ":
+        return None
+    try:
+        decoded = base64.b64decode(authorization[6:].strip(), validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    username, _, password = decode_bytes(decoded).partition(":")
+    return username, password
+
+
 def wants_keep_alive(request: HTTPRequest) -> bool:
     if request.http_version != "1.1":
         return False
@@ -381,6 +418,32 @@ class HTTPServer:
             },
         )
 
+    def record_uploads(
+        self, request: HTTPRequest, form: SubmittedForm, session: Session, received: Event
+    ) -> None:
+        """Emit ``file.uploaded`` for the files of a form and for the body of a ``PUT``."""
+        uploads: list[tuple[str | None, str | None, bytes]] = [
+            (part.filename, part.content_type, part.data)
+            for part in form.parts
+            if part.filename is not None
+        ]
+        if request.method == "PUT" and request.body:
+            name = unquote(request.path, errors="replace").rstrip("/").rsplit("/", 1)[-1]
+            uploads.append((name or None, request.header("content-type"), request.body))
+        for filename, content_type, data in uploads[:MAX_UPLOADS_PER_REQUEST]:
+            session.emit(
+                EventType.FILE_UPLOADED,
+                {
+                    "filename": filename,
+                    "size": len(data),
+                    "sha256": hashlib.sha256(data).hexdigest(),
+                    "content_type": content_type,
+                    "truncated": request.body_truncated,
+                },
+            )
+            for finding in classify_upload(filename, data, "body"):
+                self.emit_finding(session, finding, received)
+
     async def _send(
         self,
         conn: h11.Connection,
@@ -455,31 +518,16 @@ class HTTPConnectionHandler(HTTPServer):
         return self._process(request, session)
 
     def _process(self, request: HTTPRequest, session: Session) -> Response:
-        content_type_header = request.header("content-type") or ""
-        content_type = media_type(content_type_header)
-        parts: list[FormPart] = []
-        form_fields: list[tuple[str, str]] = []
-        if content_type == "application/x-www-form-urlencoded":
-            form_fields = parse_urlencoded(request.body)
-        elif content_type == "multipart/form-data":
-            boundary = content_type_parameter(content_type_header, "boundary")
-            parts = parse_multipart(request.body, boundary or "")
-            form_fields = [
-                (part.name or "", decode_bytes(part.data, 4096))
-                for part in parts
-                if part.filename is None
-            ]
+        form = parse_form(request)
         received = self.record_request(
-            request,
-            session,
-            form_fields=tuple(form_fields) if content_type == "multipart/form-data" else (),
+            request, session, form_fields=form.fields if form.parts else ()
         )
         self._capture_basic_auth(request, session)
-        self._capture_uploads(request, parts, session, received)
-        return self._respond(request, form_fields, session)
+        self.record_uploads(request, form, session, received)
+        return self._respond(request, form.fields, session)
 
     def _respond(
-        self, request: HTTPRequest, form_fields: list[tuple[str, str]], session: Session
+        self, request: HTTPRequest, form_fields: tuple[tuple[str, str], ...], session: Session
     ) -> Response:
         if request.body_truncated:
             return self.profile.error(413)
@@ -501,7 +549,7 @@ class HTTPConnectionHandler(HTTPServer):
         self,
         login: LoginCapture,
         request: HTTPRequest,
-        form_fields: list[tuple[str, str]],
+        form_fields: tuple[tuple[str, str], ...],
         session: Session,
         path: str,
     ) -> None:
@@ -531,14 +579,10 @@ class HTTPConnectionHandler(HTTPServer):
             )
 
     def _capture_basic_auth(self, request: HTTPRequest, session: Session) -> None:
-        authorization = request.header("authorization")
-        if not authorization or authorization[:6].lower() != "basic ":
+        credentials = parse_basic_credentials(request)
+        if credentials is None:
             return
-        try:
-            decoded = base64.b64decode(authorization[6:].strip(), validate=True)
-        except (binascii.Error, ValueError):
-            return
-        username, _, password = decode_bytes(decoded).partition(":")
+        username, password = credentials
         session.emit(
             EventType.AUTHENTICATION_ATTEMPT,
             {
@@ -548,28 +592,3 @@ class HTTPConnectionHandler(HTTPServer):
                 "target": normalize_path(request.path) or request.path,
             },
         )
-
-    def _capture_uploads(
-        self, request: HTTPRequest, parts: list[FormPart], session: Session, received: Event
-    ) -> None:
-        uploads: list[tuple[str | None, str | None, bytes]] = [
-            (part.filename, part.content_type, part.data)
-            for part in parts
-            if part.filename is not None
-        ]
-        if request.method == "PUT" and request.body:
-            name = unquote(request.path, errors="replace").rstrip("/").rsplit("/", 1)[-1]
-            uploads.append((name or None, request.header("content-type"), request.body))
-        for filename, content_type, data in uploads[:MAX_UPLOADS_PER_REQUEST]:
-            session.emit(
-                EventType.FILE_UPLOADED,
-                {
-                    "filename": filename,
-                    "size": len(data),
-                    "sha256": hashlib.sha256(data).hexdigest(),
-                    "content_type": content_type,
-                    "truncated": request.body_truncated,
-                },
-            )
-            for finding in classify_upload(filename, data, "body"):
-                self.emit_finding(session, finding, received)
