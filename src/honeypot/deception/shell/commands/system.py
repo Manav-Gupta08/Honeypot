@@ -177,6 +177,9 @@ def uname(invocation: Invocation) -> int:
     chosen |= {letter for letter in options if letter in values}
     if "a" in options or "--all" in options:
         chosen = set(values)
+        if shell.ash:
+            # BusyBox leaves out the processor and hardware platform it cannot name.
+            chosen -= {"p", "i"}
     order = "snrvmpio"
     selected = [values[letter] for letter in order if letter in chosen] or [values["s"]]
     invocation.out(" ".join(selected) + "\n")
@@ -335,6 +338,9 @@ def getent(invocation: Invocation) -> int:
 def _process_rows(shell: Shell) -> list[tuple[int, str, str, str, int]]:
     """Return (pid, user, tty, command, rss) for every process including the session."""
     rows = [(p.pid, p.user, p.tty, p.command, p.memory_kb) for p in shell.profile.processes]
+    if shell.ash:
+        rows.append((shell.pid, shell.username, shell.tty or "?", "sh", 1492))
+        return rows
     sshd = shell.pid - 13
     rows.append((sshd, "root", "?", f"sshd: {shell.username}@{shell.tty or 'notty'}", 7900))
     rows.append((shell.pid, shell.username, shell.tty or "?", "-bash", 5100))
@@ -350,7 +356,15 @@ def ps(invocation: Invocation) -> int:
     own_pid = shell.new_pid()
     tty = shell.tty or "?"
     rows = _process_rows(shell)
-    rows.append((own_pid, shell.username, tty, " ".join(["ps", *args]), 3400))
+    rows.append(
+        (own_pid, shell.username, tty, " ".join(["ps", *args]), 1488 if shell.ash else 3400)
+    )
+    if shell.ash:
+        invocation.out("  PID USER       VSZ STAT COMMAND\n")
+        for pid, user, _, cmd, size in rows:
+            state = "SW" if cmd.startswith("[") else ("R" if pid == own_pid else "S")
+            invocation.out(f"{pid:>5} {user[:8]:<8} {size:>5} {state:<4} {cmd}\n")
+        return 0
     started = time.strftime("%b%d", time.gmtime(shell.profile.boot_time))
     if bsd and letters & {"a", "x"}:
         total = shell.profile.definition.memory_kb
@@ -386,9 +400,32 @@ def ps(invocation: Invocation) -> int:
     return 0
 
 
+def _busybox_top(invocation: Invocation) -> int:
+    shell = invocation.shell
+    total = shell.profile.definition.memory_kb
+    rows = _process_rows(shell)
+    free, cached, buffers = int(total * 0.31), int(total * 0.38), int(total * 0.02)
+    invocation.out(
+        f"Mem: {total - free}K used, {free}K free, 368K shrd, {buffers}K buff, {cached}K cached\n"
+        "CPU:   0% usr   0% sys   0% nic 100% idle   0% io   0% irq   0% sirq\n"
+        f"Load average: {_load(shell).replace(',', '')} 1/{len(rows)} {rows[-1][0]}\n"
+        "  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND\n"
+    )
+    for pid, user, _, cmd, size in rows[:20]:
+        state = "SW" if cmd.startswith("[") else "S"
+        parent = 0 if pid <= 2 else 2 if cmd.startswith("[") else 1
+        invocation.out(
+            f"{pid:>5} {parent:>5} {user[:8]:<8} {state:<4} {size:>5} {size * 100 // total:>3}% "
+            f"  0% {cmd}\n"
+        )
+    return 0
+
+
 @command("top", "htop")
 def top(invocation: Invocation) -> int:
     shell = invocation.shell
+    if shell.ash:
+        return _busybox_top(invocation)
     total = shell.profile.definition.memory_kb
     rows = _process_rows(shell)
     free = int(total * 0.31)
@@ -445,9 +482,27 @@ def pgrep(invocation: Invocation) -> int:
 # Resources
 
 
+def _busybox_free(invocation: Invocation) -> int:
+    definition = invocation.shell.profile.definition
+    total, swap = definition.memory_kb, definition.swap_kb
+    free_kb, cache = int(total * 0.31), int(total * 0.40)
+    shared, available = 368, int(total * 0.74)
+    row = "{:<7}" + "{:>12}" * 3
+    invocation.out(
+        "              total        used        free      shared  buff/cache   available\n"
+        + row.format("Mem:", total, total - free_kb - cache, free_kb)
+        + f"{shared:>12}{cache:>12}{available:>12}\n"
+        + row.format("Swap:", swap, 0, swap)
+        + "\n"
+    )
+    return 0
+
+
 @command("free")
 def free(invocation: Invocation) -> int:
     shell = invocation.shell
+    if shell.ash:
+        return _busybox_free(invocation)
     options, _ = split_options(invocation.args[1:])
     total = shell.profile.definition.memory_kb
     swap = shell.profile.definition.swap_kb
@@ -477,9 +532,42 @@ def free(invocation: Invocation) -> int:
     return 0
 
 
+def _mounts(shell: Shell) -> list[list[str]]:
+    """Rows of ``/proc/mounts``: device, directory, type, options and two numbers."""
+    lines = shell.fs.read("/proc/mounts").decode(errors="replace").splitlines()
+    return [fields for fields in map(str.split, lines) if len(fields) >= 4]
+
+
+def _busybox_df(invocation: Invocation) -> int:
+    definition = invocation.shell.profile.definition
+    options, _ = split_options(invocation.args[1:])
+    storage = definition.storage
+    rows = [(storage.device, storage.size_kb, storage.used_kb, "/")]
+    for device, directory, kind, *_ in _mounts(invocation.shell):
+        if kind == "tmpfs":
+            rows.append((device, definition.memory_kb // 2, 68, directory))
+    human = "h" in options
+
+    def size(kb: int) -> str:
+        if not human:
+            return str(kb)
+        return f"{kb / 1024:.1f}M" if kb >= 1024 else f"{kb / 1:.1f}K" if kb else "0"
+
+    heading = "     Size" if human else "1K-blocks"
+    invocation.out(f"Filesystem           {heading}      Used Available Use% Mounted on\n")
+    for device, total, used, directory in rows:
+        invocation.out(
+            f"{device:<20}{size(total):>10}{size(used):>10}{size(total - used):>10}"
+            f"{-(-used * 100 // total):>4}% {directory}\n"
+        )
+    return 0
+
+
 @command("df")
 def df(invocation: Invocation) -> int:
     shell = invocation.shell
+    if shell.ash:
+        return _busybox_df(invocation)
     options, _ = split_options(invocation.args[1:])
     storage = shell.profile.definition.storage
     memory = shell.profile.definition.memory_kb
@@ -643,6 +731,10 @@ def mount(invocation: Invocation) -> int:
         if not invocation.shell.is_root:
             return invocation.fail("only root can do that", 1)
         return invocation.fail(f"{invocation.args[-1]}: mount point does not exist.", 32)
+    if invocation.shell.ash:
+        for source, directory, kind, flags, *_ in _mounts(invocation.shell):
+            invocation.out(f"{source} on {directory} type {kind} ({flags})\n")
+        return 0
     device = invocation.shell.profile.definition.storage.device
     invocation.out(
         "sysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)\n"
@@ -674,6 +766,15 @@ def lsblk(invocation: Invocation) -> int:
 @command("dmesg")
 def dmesg(invocation: Invocation) -> int:
     version = invocation.shell.profile.proc_version().strip()
+    if invocation.shell.ash:
+        definition = invocation.shell.profile.definition
+        invocation.out(
+            f"[    0.000000] {version}\n"
+            f"[    0.000000] CPU0 revision is: 00019750 ({definition.cpu.model_name})\n"
+            "[    0.000000] Kernel command line: console=ttyS0,115200 rootfstype=jffs2\n"
+            f"[    0.000000] Memory: {definition.memory_kb}K/131072K available\n"
+        )
+        return 0
     invocation.out(
         f"[    0.000000] {version}\n"
         "[    0.000000] Command line: BOOT_IMAGE=/boot/vmlinuz root=LABEL=cloudimg-rootfs ro "
