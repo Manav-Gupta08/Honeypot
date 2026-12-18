@@ -68,7 +68,8 @@ def cd(invocation: Invocation) -> int:
         if not shell.fs._may(node, 0o1):
             raise FilesystemError("EACCES", target)
     except FilesystemError as error:
-        invocation.err(f"{shell.error_prefix()}: cd: {target}: {error.message}\n")
+        shown = f"line 0: can't cd to {target}" if shell.ash else target
+        invocation.err(f"{shell.error_prefix()}: cd: {shown}: {error.message}\n")
         return 1
     shell.variables["OLDPWD"] = shell.cwd
     shell.cwd = shell.fs.absolute(target, shell.cwd)
@@ -172,12 +173,12 @@ def _format_one(
         try:
             number = float(value or "0")
         except ValueError:
-            invocation.err(f"-bash: printf: {value}: invalid number\n")
+            invocation.err(f"{invocation.shell.error_prefix()}: printf: {value}: invalid number\n")
             number = 0.0
         return format(number, prefix + (digits or ".6") + kind)
     parsed = _integer(value)
     if parsed is None:
-        invocation.err(f"-bash: printf: {value}: invalid number\n")
+        invocation.err(f"{invocation.shell.error_prefix()}: printf: {value}: invalid number\n")
         parsed = 0
     code = {"d": "d", "i": "d", "u": "d", "x": "x", "X": "X", "o": "o"}[kind]
     return format(parsed, prefix + code)
@@ -518,7 +519,9 @@ def _evaluate(invocation: Invocation, args: list[str]) -> bool | None:
             a, b = parse_int(left), parse_int(right)
             if a is None or b is None:
                 bad = left if a is None else right
-                invocation.err(f"-bash: test: {bad}: integer expression expected\n")
+                invocation.err(
+                    f"{invocation.shell.error_prefix()}: test: {bad}: integer expression expected\n"
+                )
                 return None
             return {
                 "-eq": a == b,

@@ -56,7 +56,8 @@ def ls(invocation: Invocation) -> int:
             link = fs.lookup(operand, cwd, follow=False)
             node = fs.lookup(operand, cwd)
         except FilesystemError as error:
-            invocation.err(f"ls: cannot access '{operand}': {error.message}\n")
+            shown = operand if invocation.shell.ash else f"cannot access '{operand}'"
+            invocation.err(f"ls: {shown}: {error.message}\n")
             status = 2
             continue
         if directory_only or not node.is_dir or (long and link.kind == "link"):
@@ -177,7 +178,10 @@ def _read_each(invocation: Invocation, operands: list[str]) -> tuple[list[bytes]
         try:
             contents.append(read_input(invocation, operand))
         except FilesystemError as error:
-            invocation.err(f"{invocation.name}: {operand}: {error.message}\n")
+            shown = operand
+            if invocation.shell.ash:
+                shown = "read error" if error.code == "EISDIR" else f"can't open '{operand}'"
+            invocation.err(f"{invocation.name}: {shown}: {error.message}\n")
             status = 1
     return contents, status
 
