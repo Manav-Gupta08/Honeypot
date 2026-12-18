@@ -177,6 +177,8 @@ class Shell:
         self.interactive = interactive
         self.client_address = client_address
         self.tty = "pts/0" if interactive else ""
+        self.ash = profile.definition.busybox is not None
+        """Whether this is BusyBox's shell on an embedded system rather than bash."""
         self.now = now
         self._commands = COMMANDS
         self._missing = MISSING_COMMANDS
@@ -231,6 +233,14 @@ class Shell:
             "SHLVL",
             "MAIL",
         }
+        if self.ash:
+            self.variables["SHELL"] = self.account.shell
+            self.variables["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+            self.variables["HISTFILE"] = f"{self.home}/.ash_history"
+            self.variables["PS1"] = r"\w \$ "
+            for name in ("LANG", "MAIL", "HOSTNAME"):
+                del self.variables[name]
+                self.exported.discard(name)
         for name, value in (environment or {}).items():
             self.variables[name] = value
             self.exported.add(name)
@@ -274,7 +284,7 @@ class Shell:
                 "gid": uid,
                 "gecos": f"{name},,,",
                 "home": f"/home/{name}",
-                "shell": "/bin/bash",
+                "shell": "/bin/sh" if self.ash else "/bin/bash",
                 "login": True,
             }
         )
@@ -322,6 +332,8 @@ class Shell:
     def prompt(self) -> str:
         if self._pending is not None:
             return ""
+        if self.ash:
+            return f"{self.display_path(self.cwd)} {'#' if self.is_root else '$'} "
         return f"{self.username}@{self.profile.hostname}:{self.display_path(self.cwd)}" + (
             "# " if self.is_root else "$ "
         )
@@ -531,6 +543,8 @@ class Shell:
                 return
 
     def error_prefix(self) -> str:
+        if self.ash:
+            return "-sh" if self.interactive else "sh"
         return "-bash" if self.interactive else "bash: line 1"
 
     def _write(self, target: bytearray, data: str | bytes) -> None:
@@ -687,7 +701,9 @@ class Shell:
             return self._run_path(invocation, name)
         path = self.which(name)
         if path is None:
-            if name in self._missing:
+            if self.ash:
+                invocation.err(f"{self.error_prefix()}: {name}: not found\n")
+            elif name in self._missing:
                 invocation.err(self._missing[name])
             elif self.interactive:
                 invocation.err(f"{name}: command not found\n")
@@ -703,10 +719,12 @@ class Shell:
         try:
             node = self.fs.lookup(path, self.cwd)
         except FilesystemError as error:
-            invocation.err(f"{prefix}: {shown}: {error.message}\n")
+            message = "not found" if self.ash and error.code == "ENOENT" else error.message
+            invocation.err(f"{prefix}: {shown}: {message}\n")
             return 126 if error.code == "EACCES" else 127
         if node.is_dir:
-            invocation.err(f"{prefix}: {shown}: Is a directory\n")
+            reason = "Permission denied" if self.ash else "Is a directory"
+            invocation.err(f"{prefix}: {shown}: {reason}\n")
             return 126
         if not node.executable or not self.fs._may(node, 0o1):
             invocation.err(f"{prefix}: {shown}: Permission denied\n")
@@ -861,16 +879,16 @@ class Shell:
             "*": lambda: "",
             "!": lambda: str(self._next_pid) if self._jobs else "",
             "-": lambda: "himBHs" if self.interactive else "hB",
-            "0": lambda: "-bash" if self.interactive else "bash",
+            "0": lambda: ("-" if self.interactive else "") + ("sh" if self.ash else "bash"),
             "RANDOM": lambda: str(self.random.randint(0, 32767)),
             "UID": lambda: str(self.uid),
             "EUID": lambda: str(self.uid),
             "PPID": lambda: str(self.pid - self.random.randint(1, 5)),
             "SECONDS": lambda: str(int(self.now() - self.started)),
-            "BASH": lambda: "/usr/bin/bash",
-            "BASH_VERSION": lambda: "5.0.17(1)-release",
+            "BASH": lambda: "" if self.ash else "/usr/bin/bash",
+            "BASH_VERSION": lambda: "" if self.ash else "5.0.17(1)-release",
             "HOSTTYPE": lambda: self.profile.definition.kernel.machine,
-            "OSTYPE": lambda: "linux-gnu",
+            "OSTYPE": lambda: "" if self.ash else "linux-gnu",
         }
         if name in special and name not in self.variables:
             return special[name]()
@@ -927,7 +945,7 @@ class Shell:
                     elif redirection.fd == 1 and target == "2":
                         plan.stdout = plan.stderr
                     continue
-                if operator in ("<<", "<<<"):
+                if operator in ("<<", "<<-", "<<<"):
                     plan.stdin = encode(target + "\n") if operator == "<<<" else b""
                     continue
                 if operator == "<":
