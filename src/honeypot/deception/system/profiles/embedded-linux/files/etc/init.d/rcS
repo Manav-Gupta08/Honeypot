@@ -1,0 +1,8 @@
+#!/bin/sh
+mount -a
+mkdir -p /var/run /var/log
+/sbin/syslogd -C16
+/sbin/klogd
+ifconfig lo 127.0.0.1
+/usr/sbin/telnetd -l /bin/login
+/usr/sbin/httpd -p 80

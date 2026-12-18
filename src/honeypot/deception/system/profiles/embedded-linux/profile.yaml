@@ -1,0 +1,148 @@
+# A small MIPS device, such as a home router or an IP camera, running BusyBox.
+name: embedded-linux
+description: Embedded Linux device with a MIPS processor and BusyBox
+hostname: gateway
+issue: Embedded Linux
+busybox: 1.36.1
+os_release:
+  NAME: Embedded Linux
+  ID: linux
+  PRETTY_NAME: Embedded Linux
+kernel:
+  release: 5.15.134
+  version: "#0"
+  build_age_days: 900
+  machine: mips
+  compiler: "(builder@buildhost) (mips-linux-musl-gcc (GCC) 12.3.0, GNU ld (GNU Binutils) 2.40)"
+cpu:
+  vendor: Qualcomm Atheros
+  model_name: MIPS 74Kc V5.0
+  mhz: 720.0
+  cache_kb: 32
+  cores: 1
+memory_kb: 124880
+storage:
+  device: /dev/root
+  size_kb: 13312
+  used_kb: 10368
+uptime_days: 19.3
+install_age_days: 700
+network:
+  interface: br0
+  address: 192.168.1.1
+  prefix: 24
+  gateway: 192.168.1.254
+  mac: 02:1a:4b:5c:2f:1e
+  nameservers: [192.168.1.254]
+
+accounts:
+  - {name: root, uid: 0, gid: 0, gecos: root, home: /root, shell: /bin/sh, login: true}
+  - {name: nobody, uid: 65534, gid: 65534, gecos: nobody, home: /tmp, shell: /bin/false}
+
+groups:
+  - {name: root, gid: 0}
+  - {name: shadow, gid: 42}
+  - {name: nobody, gid: 65534}
+
+processes:
+  - {user: root, command: init, memory_kb: 1496}
+  - {user: root, command: "[kthreadd]", memory_kb: 0}
+  - {user: root, command: "[ksoftirqd/0]", memory_kb: 0}
+  - {user: root, command: "[kworker/0:0H]", memory_kb: 0}
+  - {user: root, command: "[kswapd0]", memory_kb: 0}
+  - {user: root, command: "[jffs2_gcd_mtd3]", memory_kb: 0}
+  - {user: root, command: /sbin/syslogd -C16, memory_kb: 1488}
+  - {user: root, command: /sbin/klogd, memory_kb: 1484}
+  - {user: root, command: /usr/sbin/telnetd -l /bin/login, memory_kb: 1488}
+  - {user: root, command: /usr/sbin/httpd -p 80, memory_kb: 3212}
+  - {user: root, command: /usr/sbin/ntpclient -s -h pool.ntp.org, memory_kb: 1480}
+
+directories:
+  - /var/run
+  - /www
+
+commands:
+  /bin:
+    - busybox
+    - cat
+    - chmod
+    - chown
+    - cp
+    - date
+    - dd
+    - df
+    - dmesg
+    - echo
+    - "false"
+    - grep
+    - hostname
+    - kill
+    - ln
+    - ls
+    - mkdir
+    - mount
+    - mv
+    - ping
+    - ps
+    - pwd
+    - rm
+    - rmdir
+    - sed
+    - sh
+    - sleep
+    - sync
+    - touch
+    - "true"
+    - uname
+    - vi
+  /sbin:
+    - halt
+    - ifconfig
+    - poweroff
+    - reboot
+    - route
+    - sysctl
+  /usr/bin:
+    - awk
+    - basename
+    - clear
+    - cut
+    - dirname
+    - du
+    - env
+    - find
+    - free
+    - ftpget
+    - head
+    - id
+    - killall
+    - md5sum
+    - nc
+    - nslookup
+    - passwd
+    - printf
+    - sort
+    - tail
+    - tee
+    - telnet
+    - test
+    - tftp
+    - top
+    - tr
+    - uniq
+    - uptime
+    - wc
+    - wget
+    - which
+    - whoami
+    - xargs
+    - "yes"
+  /usr/sbin:
+    - chroot
+    - iptables
+
+motd: |
+
+
+  BusyBox v1.36.1 built-in shell (ash)
+

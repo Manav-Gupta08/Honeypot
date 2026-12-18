@@ -70,6 +70,11 @@ class Kernel(StrictModel):
     version: str = Field(min_length=1, max_length=128)
     """Build string without the build time, for example ``#187-Ubuntu SMP``."""
     build_age_days: float = Field(default=180, ge=0, le=10_000)
+    compiler: str = Field(
+        default="(buildd@lcy02-amd64-001) (gcc version 9.4.0 (Ubuntu 9.4.0-1ubuntu1~20.04.2))",
+        max_length=256,
+    )
+    """Builder and compiler shown in ``/proc/version``."""
     machine: Literal["x86_64", "aarch64", "armv7l", "mips"] = "x86_64"
 
 
@@ -131,6 +136,8 @@ class SystemProfileDefinition(StrictModel):
     """Symbolic links to create, mapped to their targets."""
     directories: tuple[str, ...] = ()
     motd: str = ""
+    busybox: str | None = Field(default=None, pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$")
+    """BusyBox version of an embedded system. Its shell and tools then act like BusyBox's."""
 
     @field_validator("commands")
     @classmethod
@@ -331,7 +338,7 @@ class SystemProfile:
             fs.write(path, content)
         for path, content in files.items():
             fs.mkdir(posixpath.dirname(path), parents=True)
-            fs.write(path, content)
+            fs.write(path, content, mode=0o755 if content.startswith(b"#!") else 0o644)
         self._fix_ownership(fs)
         for path, target in definition.links.items():
             parent = posixpath.dirname(path)
@@ -387,6 +394,8 @@ class SystemProfile:
             "::1     ip6-localhost ip6-loopback\nfe00::0 ip6-localnet\n"
             "ff00::0 ip6-mcastprefix\nff02::1 ip6-allnodes\nff02::2 ip6-allrouters\n"
         )
+        if d.busybox is not None:
+            hosts = f"127.0.0.1\tlocalhost\n{d.network.address}\t{d.hostname}\n"
         resolv = "".join(f"nameserver {server}\n" for server in d.network.nameservers)
         return {
             "/etc/hostname": f"{d.hostname}\n".encode(),
@@ -416,10 +425,7 @@ class SystemProfile:
 
     def proc_version(self) -> str:
         k = self.definition.kernel
-        return (
-            f"{k.name} version {k.release} (buildd@lcy02-amd64-001) (gcc version 9.4.0 "
-            f"(Ubuntu 9.4.0-1ubuntu1~20.04.2)) {self.kernel_version()}\n"
-        )
+        return f"{k.name} version {k.release} {k.compiler} {self.kernel_version()}\n"
 
     def cpuinfo(self) -> str:
         cpu = self.definition.cpu
@@ -588,12 +594,15 @@ def builtin_system_profiles() -> list[str]:
     )
 
 
-def load_builtin_system_profile(name: str) -> SystemProfile:
+def load_builtin_system_profile(
+    name: str, *, hostname: str | None = None, address: str | None = None
+) -> SystemProfile:
+    """Load a built-in profile, optionally under another host name and address."""
     if not re.match(_NAME, name) or name not in builtin_system_profiles():
         available = ", ".join(builtin_system_profiles())
         raise SystemProfileError(f"unknown system profile {name!r} (built-in: {available})")
     root = resources.files(_PACKAGE).joinpath("profiles", name)
-    return _load(root, f"built-in system profile {name!r}")
+    return _load(root, f"built-in system profile {name!r}", hostname=hostname, address=address)
 
 
 def load_system_profile_directory(path: Path) -> SystemProfile:
@@ -602,7 +611,9 @@ def load_system_profile_directory(path: Path) -> SystemProfile:
     return _load(path, f"system profile {path}")
 
 
-def _load(root: Traversable, label: str) -> SystemProfile:
+def _load(
+    root: Traversable, label: str, *, hostname: str | None = None, address: str | None = None
+) -> SystemProfile:
     entry = root.joinpath("profile.yaml")
     if not entry.is_file():
         raise SystemProfileError(f"{label}: profile.yaml not found")
@@ -615,6 +626,11 @@ def _load(root: Traversable, label: str) -> SystemProfile:
         definition = SystemProfileDefinition.model_validate(data)
     except ValidationError as exc:
         raise SystemProfileError(format_validation_error(exc, f"{label} is invalid")) from exc
+    if hostname is not None:
+        definition = definition.model_copy(update={"hostname": hostname})
+    if address is not None:
+        network = definition.network.model_copy(update={"address": address})
+        definition = definition.model_copy(update={"network": network})
     files = _collect_files(root, label)
     try:
         return SystemProfile(definition, files)

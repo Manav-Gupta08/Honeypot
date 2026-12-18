@@ -130,7 +130,7 @@ def test_clones_are_independent(profile: SystemProfile) -> None:
 
 
 def test_builtin_profile_content(profile: SystemProfile) -> None:
-    assert builtin_system_profiles() == ["ubuntu-server"]
+    assert builtin_system_profiles() == ["embedded-linux", "ubuntu-server"]
     fs = profile.filesystem
     passwd = fs.read("/etc/passwd").decode()
     assert passwd.startswith("root:x:0:0:root:/root:/bin/bash\n")
@@ -151,6 +151,21 @@ def test_builtin_profile_content(profile: SystemProfile) -> None:
     assert fs.lookup("/home/ubuntu").uid == 1000
     assert profile.account("ubuntu") is not None
     assert profile.os_name() == "Ubuntu 20.04.6 LTS"
+
+
+def test_embedded_profile_describes_a_device() -> None:
+    embedded = load_builtin_system_profile("embedded-linux", hostname="cam", address="192.0.2.7")
+    fs = embedded.filesystem
+    assert fs.read("/etc/hostname") == b"cam\n"
+    assert fs.read("/etc/hosts") == b"127.0.0.1\tlocalhost\n192.0.2.7\tcam\n"
+    assert fs.read("/etc/passwd").startswith(b"root:x:0:0:root:/root:/bin/sh\n")
+    assert b"MIPS 74Kc" in fs.read("/proc/cpuinfo")
+    assert b"Ubuntu" not in fs.read("/proc/version")
+    # A big-endian MIPS executable, as the processor in /proc/cpuinfo runs.
+    assert embedded.binary.startswith(b"\x7fELF\x01\x02\x01")
+    assert fs.lookup("/etc/init.d/rcS").mode == 0o755
+    assert embedded.definition.network.address == "192.0.2.7"
+    assert load_builtin_system_profile("embedded-linux").hostname == "gateway"
 
 
 def test_times_are_plausible(profile: SystemProfile) -> None:

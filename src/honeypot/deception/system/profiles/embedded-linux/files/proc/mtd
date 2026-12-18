@@ -1,0 +1,7 @@
+dev:    size   erasesize  name
+mtd0: 00040000 00010000 "u-boot"
+mtd1: 00010000 00010000 "u-boot-env"
+mtd2: 00290000 00010000 "kernel"
+mtd3: 00d00000 00010000 "rootfs"
+mtd4: 00010000 00010000 "config"
+mtd5: 00010000 00010000 "art"
