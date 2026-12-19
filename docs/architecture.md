@@ -48,7 +48,8 @@ complexity, failure modes and debugging cost before there is a need for them.
           | (plugins/)          |   |  HTTP, SSH, Telnet, FTP, SMTP, POP3, |
           | discovery,          |   |  IMAP, SMB, RDP, VNC, DNS, MySQL,    |
           | validation, order   |   |  PostgreSQL, Redis, MongoDB,         |
-          +---------------------+   |  Elasticsearch, MQTT, CoAP, UPnP     |
+          +---------------------+   |  Elasticsearch, MQTT, CoAP, UPnP,    |
+                                    |  device web interfaces               |
                                     |  built on NetworkHoneypot            |
                                     +--------+-----------------------------+
                                              | PluginContext (restricted)
@@ -96,7 +97,7 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.deception.files` | The SMB honeypot: SMB2, DCE/RPC for the server service, and the per-connection share trees |
 | `honeypot.deception.ntlm` | NTLM and SPNEGO messages as a server sees them, shared by the SMB and RDP honeypots |
 | `honeypot.deception.windows` | The names, version and clock of the imitated Windows host, shared by the SMB and RDP honeypots |
-| `honeypot.deception.iot` | The MQTT, CoAP and UPnP honeypots, each with its codec, detection rules and server, and the payload handling they share |
+| `honeypot.deception.iot` | The MQTT, CoAP and UPnP honeypots, each with its codec, detection rules and server, the payload handling they share, and the device web interface honeypot |
 | `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
 | `honeypot.deception.database` | The database honeypots: per-source state and quotas, an SQL lexer, parser and engine shared by MySQL and PostgreSQL, each protocol's codec and commands, SCRAM and generated TLS certificates |
 | `honeypot.cli` | Command-line interface |
@@ -322,13 +323,23 @@ would have to resolve.
 closed, and a subscriber never gets the first event UPnP promises. Both reveal the
 decoy, but only after the attempt is recorded.
 
+**D25. Injected commands run in the simulated shell.** Most attacks on routers and
+cameras are one web request that injects a command, and the command is what is worth
+recording. The device web interface honeypot therefore runs it in the shell that SSH
+and Telnet use, on an embedded system, and shows the output where the real device
+would. Each source address keeps its files between requests, because exploits write a
+file with one request and read or run it with the next.
+*Consequence:* checks such as writing a file to the web root succeed, so attackers go on
+to send their real commands. One device answers for the flaws of several makers, which
+no real device does, and the downloads the commands start always fail.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
 |---|---|---|
 | 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
-| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop, the MQTT broker, the CoAP device, the UPnP router) |
-| 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop, the MQTT broker, the CoAP device, the UPnP router, device web interfaces) |
+| 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP, commands injected into device web interfaces) |
 | 4 | Disposable, isolated real environment | Planned |
 
 Plugins declare the levels they support, and each running instance reports the one
@@ -344,13 +355,13 @@ intelligence layer:
   and audit logging; plugin and deployment management. *Planned.*
 - **Deception plane:**
   - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT,
-    CoAP, UPnP and more),
+    CoAP, UPnP, device web interfaces and more),
   - database, IoT, industrial control system and cloud decoys,
   - malware collection,
   - client honeypots.
 
-  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS
-  and the MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented; the rest
+  *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
+  device web interfaces and the MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented; the rest
   planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*

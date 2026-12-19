@@ -64,6 +64,8 @@ src/honeypot/
                    CoAP honeypot: codec, detection rules and the device
   deception/iot/upnp/
                    UPnP honeypot: SSDP, SOAP, detection rules and the router
+  deception/iot/web/
+                   device web interface honeypot: devices, pages and known exploits
   deception/infrastructure/
                    DNS honeypot
   deception/database/

@@ -32,7 +32,8 @@ Pure logic, without sockets:
 - profile loading, escaping and route matching, for every built-in profile,
 - HTTP helpers such as path normalisation and keep-alive negotiation,
 - the shell parser and interpreter: quoting, expansion, arithmetic, redirections,
-  pipelines, loops, scripts, limits and command tags,
+  pipelines, loops, scripts, commands of several lines, limits and command tags, and the
+  output of embedded systems,
 - the simulated filesystem, system profiles, profile loading safety and credential
   rules,
 - the DNS message codec, compression pointers, zones, wildcards and CNAME chains,
@@ -57,6 +58,8 @@ Pure logic, without sockets:
 - CoAP's messages, options, blocks and resource filters, and its detection rules,
 - SSDP and SOAP messages, the UPnP router's descriptions, actions and port mappings,
   and its detection rules,
+- the device web interface's pages and forms, its exploit table, its detection rules
+  and the camera's picture,
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
@@ -116,6 +119,10 @@ Real sockets on loopback:
 - **UPnP honeypot** with raw datagrams and HTTP requests: searches, the amplification
   guard, following the description, port mappings, subscriptions, router exploits and
   malformed messages.
+- **Device web interface honeypot** with HTTP requests in the format of the real
+  exploits: logins and sessions, changes kept for each source address, uploads and
+  downloads, the login bypass, and for each known exploit that the vulnerable device
+  runs the command and another device does not.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -137,7 +144,7 @@ Real sockets on loopback:
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
   commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP, VNC,
-  MQTT, CoAP and UPnP sessions that ask for forwarding, active mode, recursion, mail
+  MQTT, CoAP, UPnP and device web interface sessions that ask for forwarding, active mode, recursion, mail
   relaying, proxying, callbacks, shares or servers on other hosts, or that type, paste or publish commands that fetch
   URLs.
 
