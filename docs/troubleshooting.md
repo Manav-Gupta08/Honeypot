@@ -195,6 +195,12 @@
   description, set `advertised_address` to an address the client can reach. See
   [discovery](protocols/upnp.md#discovery).
 
+**Settings changed in the device web interface are gone from another computer**
+
+: Each source address has its own copy of the device, so nobody sees what others
+  changed. Restarting the honeypot resets all of them. See [the device web interface
+  honeypot](protocols/device-web.md#changes).
+
 **A VNC viewer shows a screen of one colour**
 
 : That is the desktop: nothing on it reacts. What is typed on it and pasted to it is

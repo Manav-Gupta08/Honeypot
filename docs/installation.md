@@ -49,7 +49,7 @@ The image:
   SMB on 2445 and 2139, DNS on 5053 over UDP and TCP, and MQTT, RDP, VNC, MySQL,
   PostgreSQL, Redis, Elasticsearch and MongoDB on their standard ports 1883, 3389,
   5900, 3306, 5432, 6379, 9200 and 27017, CoAP on 5683 over UDP,
-  and UPnP on 1900 over UDP and 5000 over TCP,
+  UPnP on 1900 over UDP and 5000 over TCP, and a router's web interface on 8088,
 - keeps all state in the `/var/lib/honeypot` volume.
 
 To use your own configuration, mount it over `/etc/honeypot/honeypot.yaml`. Any

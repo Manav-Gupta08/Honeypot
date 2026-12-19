@@ -63,7 +63,7 @@ event that caused it.
 Field notes:
 - `method` of `authentication.attempt` names how the credentials arrived:
   `password` (SSH, Telnet, FTP, POP3, IMAP, Redis, PostgreSQL), `publickey` (SSH), `form`,
-  `json`, `xmlrpc` or `http-basic` (HTTP, Elasticsearch), `md5` or `scram-sha-256`
+  `json`, `xmlrpc` or `http-basic` (HTTP, Elasticsearch, device web interface), `md5` or `scram-sha-256`
   (PostgreSQL), `scram-sha-1` or `scram-sha-256` (MongoDB), and
   `mysql_native_password` or `mysql_clear_password` (MySQL), `plain` or `login`
   (SMTP, POP3, IMAP), `ntlmv2`, `ntlmv1` or `anonymous` (SMB, RDP), `vnc` or
