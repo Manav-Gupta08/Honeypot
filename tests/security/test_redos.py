@@ -21,6 +21,7 @@ from honeypot.deception.iot.coap import rules as coap_rules
 from honeypot.deception.iot.mqtt import rules as mqtt_rules
 from honeypot.deception.iot.upnp import plugin as upnp_plugin
 from honeypot.deception.iot.upnp import rules as upnp_rules
+from honeypot.deception.iot.web import exploits as device_exploits
 from honeypot.deception.mail import mailbox as mail_mailbox
 from honeypot.deception.mail import message as mail_message
 from honeypot.deception.mail.imap import parser as imap_parser
@@ -79,9 +80,9 @@ def _collect(value: Any, found: dict[str, re.Pattern[Any]], name: str) -> None:
     if isinstance(value, re.Pattern):
         found.setdefault(name, value)
         return
-    pattern = getattr(value, "pattern", None)
+    pattern = getattr(value, "pattern", getattr(value, "path", None))
     if isinstance(pattern, re.Pattern):
-        found.setdefault(f"{name}:{getattr(value, 'id', '')}", pattern)
+        found.setdefault(f"{name}:{getattr(value, 'id', getattr(value, 'rule_id', ''))}", pattern)
         return
     if isinstance(value, (list, tuple)):
         for index, item in enumerate(value):
@@ -117,6 +118,7 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         coap_rules,
         upnp_plugin,
         upnp_rules,
+        device_exploits,
     )
     for module in modules:
         for attribute, value in vars(module).items():
