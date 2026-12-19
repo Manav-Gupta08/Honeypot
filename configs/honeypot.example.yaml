@@ -319,6 +319,22 @@ honeypots:
       # port_mappings:               # replaces the default mappings
       #   - {external_port: 8080, internal_client: 192.168.1.64, internal_port: 80}
 
+  # Web interface of a router, an IP camera or a NAS with default passwords. Injected
+  # commands run in the simulated shell.
+  - plugin: device-web
+    name: device-web
+    listen:
+      - host: 127.0.0.1
+        port: 8088
+    settings:
+      device: router                 # router, camera or nas
+      # product_name: Wireless Router AC1200
+      # server: httpd                # the Server header
+      # vulnerable: false            # recognise injected commands but refuse them
+      # credentials:                 # replaces the default passwords of admin
+      #   - {username: admin, password: admin}
+      #   - {username: root, password: "*", allow: false}
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns

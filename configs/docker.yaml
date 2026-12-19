@@ -141,6 +141,14 @@ honeypots:
         port: 5000
         protocol: upnp
 
+  - plugin: device-web
+    name: device-web
+    listen:
+      - host: 0.0.0.0
+        port: 8088
+    settings:
+      device: router
+
   - plugin: redis
     name: redis
     listen:
