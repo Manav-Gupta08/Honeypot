@@ -1,12 +1,18 @@
 # Simulated system
 
-The SSH, Telnet and FTP honeypots put a simulated Linux machine behind their logins.
-It is described by a *system profile* and is the same for all three. Nothing an
+The SSH, Telnet and FTP honeypots put a simulated Linux machine behind their logins,
+and the device web interface honeypot runs injected commands on one.
+It is described by a *system profile* and works the same for all of them. Nothing an
 attacker does reaches the host: there is no real shell, no subprocess, no real file
 access and no network access. Every command line is recorded as a
 `command.executed` event.
 
-## Built-in profile
+## Built-in profiles
+
+| Profile | Machine | Default of |
+|---|---|---|
+| `ubuntu-server` | Ubuntu server on x86-64 | SSH, Telnet, FTP |
+| `embedded-linux` | Router, camera or other device on MIPS, running BusyBox | [Device web interface](protocols/device-web.md) |
 
 `ubuntu-server` imitates a small Ubuntu 20.04.6 LTS web server:
 
@@ -20,6 +26,24 @@ access and no network access. Every command line is recorded as a
 | Network | `eth0` with `10.0.2.15/24` |
 | Accounts | `root` and `ubuntu` can log in, plus the usual system accounts |
 | Software | nginx, OpenSSH, cron, rsyslog and the common command-line tools |
+
+`embedded-linux` imitates a small device, the usual target of IoT botnets:
+
+| Property | Value |
+|---|---|
+| Host name | `gateway` |
+| Kernel | `5.15.134`, `mips` (big-endian) |
+| CPU | 1 core, MIPS 74Kc |
+| Memory | about 122 MB, no swap |
+| Disk | 13 MB of flash, 78% used |
+| Network | `br0` with `192.168.1.1/24` |
+| Accounts | `root` can log in |
+| Software | BusyBox 1.36.1 and its common applets; no bash, curl or Python |
+
+To use it behind Telnet, set `system_profile: embedded-linux` in the settings of the
+Telnet honeypot. On such a system the shell acts like BusyBox's: the prompt is `~ # `,
+error messages have its wording, and `ps`, `top`, `df`, `free`, `mount`, `ping`,
+`wget`, `tftp` and others print in its format.
 
 ### Times
 
@@ -46,10 +70,12 @@ The filesystem holds the profile's own files plus generated ones:
 Every connection gets its own copy of the filesystem. Changes are visible for the
 rest of that connection, for example a file uploaded with `scp` and then run, and
 are discarded when the connection ends. On SSH, the channels of one connection share
-a copy, as processes of one machine do.
+a copy, as processes of one machine do. The device web interface honeypot keeps a copy
+for each source address instead, as web requests often use a new connection each.
 
-What a session may write is limited by these settings of the SSH, Telnet and FTP
-honeypots:
+What a session may write is limited by these settings. The defaults are those of the
+SSH, Telnet and FTP honeypots; the [device web interface](protocols/device-web.md#settings)
+has its own:
 
 | Key | Default | Description |
 |---|---|---|
@@ -68,6 +94,8 @@ The shell behaves like bash for the command lines attackers typically send:
 - command substitution with `$(...)` and backticks,
 - integer arithmetic with `$((...))`,
 - redirections, including `2>&1`, `>>`, `<` and `/dev/null`,
+- several lines in one command sent as a whole, with here-documents (`<<EOF`), whose
+  text is used as it is,
 - `for NAME in WORDS; do ...; done` loops, including nested loops and `done | cmd`,
 - aliases, history, `eval`, `source`, and scripts run with `sh FILE` or `./FILE`,
 - password prompts from `passwd` and `adduser`, with echo turned off.
@@ -81,16 +109,17 @@ Commands are implemented in Python. They cover:
 - **Text:** `grep`, `sed`, `awk`, `cut`, `sort`, `uniq`, `head`, `tail`, `wc`, `tr`,
   `xargs`.
 - **System information:** `uname`, `id`, `w`, `ps`, `top`, `free`, `df`, `lscpu`,
-  `ip`, `ss`, `mount`, `dmesg`.
+  `ip`, `ss`, `ifconfig`, `route`, `mount`, `dmesg`.
 - **Administration:** `crontab`, `passwd`, `chpasswd`, `useradd`, `usermod`,
   `systemctl`, `service`, `iptables`, `ufw`, `kill`, `sudo`, `su`.
 - **Interpreters:** `sh`, `bash`, `python3`, `perl`, `busybox`.
 
-A command that Ubuntu does not install by default gets Ubuntu's `command not found`
+On `ubuntu-server`, a command that Ubuntu does not install by default gets Ubuntu's `command not found`
 message with an install hint.
 
 Network tools pretend and fail. They never resolve a name or open a connection:
 - `wget` and `curl` resolve nothing and report `Connection refused`,
+- `tftp` and `ftpget` report a timeout and a refused connection,
 - `ping`, `nc`, `ssh`, `scp`, `git`, `apt` and `dig` fail the way a host without
   outbound access would.
 
@@ -140,12 +169,14 @@ holds the prompt.
 ## Custom profiles
 
 A profile is a directory with a `profile.yaml` and an optional `files/` directory
-whose tree is copied into the simulated filesystem. Start from a copy of the
-built-in profile in `src/honeypot/deception/system/profiles/ubuntu-server/`.
+whose tree is copied into the simulated filesystem. Start from a copy of a
+built-in profile in `src/honeypot/deception/system/profiles/`.
 
 `profile.yaml` describes:
 - the host name, `os_release` values and `issue` text,
 - the kernel, CPU, memory, storage and network,
+- `busybox`, the BusyBox version of an embedded system, which switches the shell and
+  tools to BusyBox's behaviour,
 - `uptime_days` and `install_age_days`,
 - accounts, groups and the process list,
 - installed commands per directory, symbolic links and extra directories,

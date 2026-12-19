@@ -13,6 +13,9 @@ for weak passwords, so their login and download commands show up here.
 | Outbound network | none |
 | Events | `authentication.attempt`, `authentication.success`, `command.executed`, plus the session and connection events |
 
+To look like a router or camera instead of a server, set `system_profile:
+embedded-linux`.
+
 ## Settings
 
 | Key | Type | Default | Description |

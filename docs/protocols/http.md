@@ -58,7 +58,7 @@ always fail with "Cannot log in to the MySQL server". `/phpmyadmin` redirects to
 `/phpmyadmin/`, and the `setup/` directories are forbidden. Variables: `pma_version`,
 `token`.
 
-The `router` profile has no pages: every request is answered with `401` and
+The `router` profile has no pages (the [`device-web` honeypot](device-web.md) has): every request is answered with `401` and
 `WWW-Authenticate: Basic realm="Broadband Router"`, the way many routers and IP
 cameras protect their whole interface. Credentials sent in the `Authorization`
 header are captured.
