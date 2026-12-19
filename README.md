@@ -10,7 +10,7 @@ means writing protocol behaviour, not infrastructure.
 
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
 > SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
-> MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested.
+> device web interfaces, MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested.
 > Further protocols, analytics, a dashboard and distributed deployment are planned;
 > see the [roadmap](docs/roadmap.md). Only features described as implemented below
 > exist.
@@ -80,6 +80,10 @@ means writing protocol behaviour, not infrastructure.
   anyone can read and change over SOAP. It records every call, and recognises
   mappings that would make it a proxy, command injection and callback abuse. It
   forwards nothing.
+- **Device web interface honeypot** (levels 2 and 3): a router, an IP camera or a NAS
+  with default passwords. Each attacker can change settings, passwords and DNS servers
+  for themselves. It recognises exploits of 13 well-known device flaws and a login
+  bypass, and runs injected commands in the simulated shell of an embedded system.
 - **DNS honeypot** (level 2): an authoritative-only server over UDP and TCP that
   records queries and recognises zone transfers, fingerprinting and open resolver
   probes. It never recurses, and its UDP replies are bounded against amplification.
@@ -101,8 +105,8 @@ means writing protocol behaviour, not infrastructure.
   module and UDF loading, server-side scripts and ransom notes. Each source address
   gets its own copy of the decoy data, so what one attacker deletes the others still
   see.
-- **Simulated Linux system** shared by SSH, Telnet and FTP: an in-memory filesystem
-  per session and a bash-like shell with over 100 commands written in Python. Every
+- **Simulated Linux system** shared by SSH, Telnet, FTP and the device web interface:
+  an Ubuntu server or a BusyBox device with an in-memory filesystem and a shell with over 100 commands written in Python. Every
   command line is recorded and tagged by intent, such as download, persistence or
   evasion.
 - **Command-line interface** to run honeypots, validate configuration, inspect
@@ -190,13 +194,14 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [MQTT honeypot](docs/protocols/mqtt.md) | Logins, decoy devices, messages and device takeover |
 | [CoAP honeypot](docs/protocols/coap.md) | Decoy resources, uploads and the amplification guard |
 | [UPnP honeypot](docs/protocols/upnp.md) | SSDP discovery, port mappings and router exploits |
+| [Device web interface honeypot](docs/protocols/device-web.md) | Router, camera and NAS pages, device exploits and injected commands |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
 | [Redis honeypot](docs/protocols/redis.md) | Commands, replication and module attacks |
 | [MongoDB honeypot](docs/protocols/mongodb.md) | Commands, SCRAM logins and ransom detection |
 | [Elasticsearch honeypot](docs/protocols/elasticsearch.md) | REST API, scripts and snapshot attacks |
-| [Simulated system](docs/simulated-system.md) | The filesystem, shell and system profiles behind SSH, Telnet and FTP |
+| [Simulated system](docs/simulated-system.md) | The filesystem, shell and system profiles behind SSH, Telnet, FTP and the device web interface |
 | [Events](docs/events.md) | The event schema and storage format |
 | [Plugin development](docs/plugins.md) | Writing a new honeypot plugin |
 | [Architecture](docs/architecture.md) | Design, components and architectural decisions |

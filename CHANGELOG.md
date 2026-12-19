@@ -57,6 +57,15 @@ All notable changes to this project are documented in this file. The format foll
   port mappings and event subscriptions over HTTP. Searches and SOAP calls are
   recorded, and proxy mappings, command injection, CallStranger callbacks and libupnp
   overflows are recognised. Nothing is forwarded.
+- Device web interface honeypot: a router, an IP camera or a NAS with default
+  passwords, whose settings each source address can change for itself. It recognises
+  exploits of 13 well-known device flaws, the login bypass of Hikvision cameras, DNS
+  changes, and firmware and configuration uploads, and runs injected commands in the
+  simulated shell.
+- System profile `embedded-linux`, a MIPS device with BusyBox, on which the simulated
+  shell and its tools act like BusyBox's. The shell also gained the commands
+  `ifconfig`, `route`, `tftp` and `ftpget`, and runs commands of several lines, with
+  here-documents, line by line.
 - Event schema 1.3: the `email.received` event, and the `domain`, `workstation` and
   `credential_hash` fields of `authentication.attempt`. Events of versions 1.0 to 1.2
   are still read.

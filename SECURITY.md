@@ -43,7 +43,8 @@ These properties are enforced in code and covered by automated tests.
 
 - **Nothing is executed.** No input is passed to a shell, interpreter, template
   engine, deserializer or `eval`. XML is parsed only after documents that declare a
-  DOCTYPE or entities are rejected. The simulated shell of SSH, Telnet and FTP is a
+  DOCTYPE or entities are rejected. The simulated shell of SSH, Telnet, FTP and
+  the device web interface is a
   parser and a set of Python functions working on an in-memory filesystem: it never
   starts a process or touches a real file, and arithmetic, globbing and text tools
   are written so that no input makes them slow. The database honeypots keep their
@@ -69,7 +70,9 @@ These properties are enforced in code and covered by automated tests.
   token that names another server is only recorded. The MQTT honeypot never delivers
   a message to any connection but the one that sent it, so it cannot relay commands
   between bots, and the CoAP honeypot refuses to act as a proxy.
-  UPnP port mappings forward nothing, and event callbacks are never contacted. Plugins must declare outbound network needs in their metadata,
+  UPnP port mappings forward nothing, and event callbacks are never contacted.
+  Commands injected into the device web interface run in the simulated shell, and
+  changed DNS servers are only shown. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
 - **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
   and name, an HTTP request keeps a bounded preview of its body, and an email message
@@ -77,7 +80,8 @@ These properties are enforced in code and covered by automated tests.
   never written to disk. Files sent over SSH or FTP are kept
   in the session's in-memory filesystem, within a per-session quota, and discarded
   when the connection ends. Files sent over SMB are kept in the connection's copy of
-  the shares in the same way.
+  the shares in the same way. Files that commands injected into the device web interface
+  write are kept in memory for each source address, within a quota.
 - **Bounded resources.** Each listener enforces limits on:
   - total connections,
   - connections per source,
@@ -98,7 +102,8 @@ These properties are enforced in code and covered by automated tests.
   packet size, subscriptions and the retained messages each connection adds. The
   CoAP honeypot bounds uploads and the values each source address changes, for at most
   `max_tracked_sources` addresses, and the UPnP honeypot the port mappings in the same
-  way. The event queue is bounded: when it is full,
+  way. The device web interface honeypot bounds the logins, users, settings and files of
+  each address, for at most `max_tracked_sources` addresses. The event queue is bounded: when it is full,
   events are dropped and counted, and the services keep working.
 - **No reflection amplification.** UDP replies are capped at a configurable multiple
   of the request size. The DNS honeypot sends a truncated reply, or none, when a full
