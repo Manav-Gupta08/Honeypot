@@ -68,6 +68,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
     rows = {line.split()[0]: line for line in lines[1:]}
     assert sorted(rows) == [
         "coap",
+        "device-web",
         "dns",
         "elasticsearch",
         "ftp",
@@ -91,6 +92,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
     assert "postgresql/tcp:5432" in rows["postgresql"]
     assert "dns/udp:5053, dns/tcp:5053" in rows["dns"]
     assert "ssdp/udp:1900, upnp/tcp:5000" in rows["upnp"]
+    assert "http/tcp:8088" in rows["device-web"]
 
 
 def test_plugins_show(capsys: pytest.CaptureFixture[str]) -> None:

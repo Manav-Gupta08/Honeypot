@@ -53,6 +53,7 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "honeypot.deception.iot.mqtt.plugin:MQTTHoneypot",
     "honeypot.deception.iot.coap.plugin:CoAPHoneypot",
     "honeypot.deception.iot.upnp.plugin:UPnPHoneypot",
+    "honeypot.deception.iot.web.plugin:DeviceWebHoneypot",
     "honeypot.deception.database.elasticsearch.plugin:ElasticsearchHoneypot",
     "honeypot.deception.database.mongodb.plugin:MongoDBHoneypot",
     "honeypot.deception.database.mysql.plugin:MySQLHoneypot",
