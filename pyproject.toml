@@ -30,13 +30,16 @@ honeypot = "honeypot.cli:main"
 [dependency-groups]
 dev = [
     "aiocoap>=0.4.12",
+    "bacpypes3>=0.0.98",
     "mypy>=1.11",
     "paho-mqtt>=2.1",
     "psycopg[binary]>=3.2",
+    "pymodbus>=3.7",
     "pymongo>=4.6",
     "pymysql>=1.1",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
+    "python-snap7>=2",
     "redis>=5",
     "ruff>=0.8",
     "smbprotocol>=1.15",
@@ -112,6 +115,11 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # smbprotocol, used only by the tests, ships without type information.
 module = ["smbprotocol", "smbprotocol.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# bacpypes3, used only by the tests, ships without type information.
+module = ["bacpypes3", "bacpypes3.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

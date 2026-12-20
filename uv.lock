@@ -112,6 +112,15 @@ wheels = [
 ]
 
 [[package]]
+name = "bacpypes3"
+version = "0.2.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c2/e8/f4c87737e9f153a07732fa51693f91de582fe5ac6574956a3f2719e6c95a/bacpypes3-0.2.2.tar.gz", hash = "sha256:06b4d2a2e8b1e288a04b4ec20c7824cef6a3f603a0885d32b18ca61f8149add8", size = 367276 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f3/10/4d1b9e645b9c49b796c83c1e0d3491cf6756c30329ea3462fb60ddbfb980/bacpypes3-0.2.2-py3-none-any.whl", hash = "sha256:768a221e6a042d9255e3a1c49b534efb621e2e730eda9287544d24a775c3d8bd", size = 405677 },
+]
+
+[[package]]
 name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -322,13 +331,16 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "aiocoap" },
+    { name = "bacpypes3" },
     { name = "mypy" },
     { name = "paho-mqtt" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "pymodbus" },
     { name = "pymongo" },
     { name = "pymysql" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "python-snap7" },
     { name = "redis" },
     { name = "ruff" },
     { name = "smbprotocol" },
@@ -348,13 +360,16 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "aiocoap", specifier = ">=0.4.12" },
+    { name = "bacpypes3", specifier = ">=0.0.98" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "paho-mqtt", specifier = ">=2.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "pymodbus", specifier = ">=3.7" },
     { name = "pymongo", specifier = ">=4.6" },
     { name = "pymysql", specifier = ">=1.1" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.24" },
+    { name = "python-snap7", specifier = ">=2" },
     { name = "redis", specifier = ">=5" },
     { name = "ruff", specifier = ">=0.8" },
     { name = "smbprotocol", specifier = ">=1.15" },
@@ -854,6 +869,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pymodbus"
+version = "3.17.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/51/f8/085783694ff4a5b0142755ecf7645b44cfe04403ed30b5f1e3c9c58fb123/pymodbus-3.17.0.tar.gz", hash = "sha256:7dbfcd85672f062b5482c843c08d5b351400605e08f7cbd3d63dbc122c530a01", size = 175896 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b6/aa/3bae44d65dfec9dd547ff31da6ae5f86867b717c6b0ebb49a5c71562bb67/pymodbus-3.17.0-py3-none-any.whl", hash = "sha256:92f26f6e7b3a1322b37e15c0a824e5a5d3eb193a146ca7314c354b3ac777e090", size = 168423 },
+]
+
+[[package]]
 name = "pymongo"
 version = "4.20.2"
 source = { registry = "https://pypi.org/simple" }
@@ -983,6 +1007,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/2c/de/80724f9b5b9eca1a654179cae6edc51aaa0a355a9834a736e2a188b91780/pytest_asyncio-1.5.0.tar.gz", hash = "sha256:92c8fa83ca419fd0d4bd6a34df6520dae435841d3733c319343249492adf37f7", size = 146227 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/27/2d/e600d8f47597a803641704aba367c7266cd621f86561ec36da9888f160ec/pytest_asyncio-1.5.0-py3-none-any.whl", hash = "sha256:557f255ee03cc84f84a8d5f438bc9c6e0f714bf86970ae743c7ecb5a38d7e07d", size = 17215 },
+]
+
+[[package]]
+name = "python-snap7"
+version = "3.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0a/d2/cf04b69ef70537c19105ae603907a1d94f7e784acbdbd33b3476eb92808d/python_snap7-3.9.0.tar.gz", hash = "sha256:4b6280aff9255afe1a29a95226a1797dbb1f9bfeb68b59ebc77f8a7d619d05f8", size = 381003 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/ac/2b3fcf7df69e2386bdd971518aa4e7fdaf2ae87a5f5fb4e2bc785e2134bd/python_snap7-3.9.0-py3-none-any.whl", hash = "sha256:13f57226d343e39e682e092fda7946bfd08ad6d93f0f28a920d60c4966a98a75", size = 184174 },
 ]
 
 [[package]]
