@@ -1,0 +1,162 @@
+# A small drinking water plant run by a SIMATIC S7-300 controller.
+name: water-treatment
+description: Drinking water treatment line, on a SIMATIC S7-300 controller
+s7:
+  order_number: 6ES7 315-2EH14-0AB0
+  hardware_version: 6
+  firmware: [3, 2, 8]
+  system_name: SIMATIC 300(1)
+  module_name: CPU 315-2 PN/DP
+  module_type: CPU 315-2 PN/DP
+  plant: WTP Line 1
+  pdu_size: 240
+  data_blocks: {1: 64, 2: 32, 10: 128}
+  code_blocks:
+    OB: [1, 35, 82, 86, 100, 121, 122]
+    FB: [1, 41]
+    FC: [1, 2, 3, 10, 105]
+    SFB: [0, 1, 4, 5]
+    SFC: [0, 1, 14, 15, 20, 21]
+modbus:
+  # Served by a library block, which does not support reading an identification.
+  unit_ids: [1]
+  coils: 64
+  discrete_inputs: 64
+  input_registers: 64
+  holding_registers: 128
+
+points:
+  # Commands
+  - name: intake_pump
+    description: Run the intake pump
+    kind: switch
+    value: 1
+    s7: {area: Q, offset: 0, bit: 0, encoding: bool}
+    modbus: {table: coil, address: 0, encoding: bool}
+  - name: chlorine_pump
+    description: Run the chlorine dosing pump
+    kind: switch
+    value: 1
+    s7: {area: Q, offset: 0, bit: 1, encoding: bool}
+    modbus: {table: coil, address: 1, encoding: bool}
+  - name: distribution_pump
+    description: Run the distribution pump
+    kind: switch
+    value: 1
+    s7: {area: Q, offset: 0, bit: 2, encoding: bool}
+    modbus: {table: coil, address: 2, encoding: bool}
+  - name: backwash_valve
+    description: Open the filter backwash valve
+    kind: switch
+    s7: {area: Q, offset: 0, bit: 3, encoding: bool}
+    modbus: {table: coil, address: 3, encoding: bool}
+
+  # Feedback
+  - name: intake_pump_running
+    description: Intake pump is running
+    kind: status
+    value: 1
+    follows: intake_pump
+    s7: {area: I, offset: 0, bit: 0, encoding: bool}
+    modbus: {table: discrete, address: 0, encoding: bool}
+  - name: chlorine_pump_running
+    description: Chlorine dosing pump is running
+    kind: status
+    value: 1
+    follows: chlorine_pump
+    s7: {area: I, offset: 0, bit: 1, encoding: bool}
+    modbus: {table: discrete, address: 1, encoding: bool}
+  - name: distribution_pump_running
+    description: Distribution pump is running
+    kind: status
+    value: 1
+    follows: distribution_pump
+    s7: {area: I, offset: 0, bit: 2, encoding: bool}
+    modbus: {table: discrete, address: 2, encoding: bool}
+
+  # Measurements
+  - name: raw_water_flow
+    description: Raw water flow
+    unit: m3/h
+    kind: measurement
+    value: 124.0
+    swing: 5.0
+    period_seconds: 700
+    follows: intake_pump
+    s7: {area: DB1, offset: 0, encoding: float32}
+    modbus: {table: input, address: 0, encoding: float32}
+  - name: turbidity
+    description: Turbidity after the filter
+    unit: NTU
+    kind: measurement
+    value: 0.18
+    swing: 0.05
+    period_seconds: 2400
+    s7: {area: DB1, offset: 4, encoding: float32}
+    modbus: {table: input, address: 2, encoding: float32}
+  - name: chlorine_residual
+    description: Free chlorine in the clean water
+    unit: mg/l
+    kind: measurement
+    tracks: chlorine_setpoint
+    swing: 0.04
+    period_seconds: 1100
+    follows: chlorine_pump
+    s7: {area: DB1, offset: 8, encoding: float32}
+    modbus: {table: input, address: 4, encoding: float32}
+  - name: ph
+    description: pH of the clean water
+    kind: measurement
+    tracks: ph_setpoint
+    swing: 0.05
+    period_seconds: 1900
+    s7: {area: DB1, offset: 12, encoding: float32}
+    modbus: {table: input, address: 6, encoding: float32}
+  - name: tank_level
+    description: Level of the clean water tank
+    unit: "%"
+    kind: measurement
+    tracks: tank_level_setpoint
+    swing: 3.0
+    period_seconds: 3600
+    s7: {area: DB1, offset: 16, encoding: float32}
+    modbus: {table: input, address: 8, encoding: float32}
+  - name: distribution_pressure
+    description: Pressure in the distribution network
+    unit: bar
+    kind: measurement
+    value: 4.6
+    swing: 0.15
+    period_seconds: 500
+    follows: distribution_pump
+    s7: {area: DB1, offset: 20, encoding: float32}
+    modbus: {table: input, address: 10, encoding: float32}
+
+  # Settings
+  - name: chlorine_setpoint
+    description: Chlorine to dose
+    unit: mg/l
+    kind: setting
+    value: 0.6
+    s7: {area: DB2, offset: 0, encoding: float32}
+    modbus: {table: holding, address: 0, encoding: float32}
+  - name: ph_setpoint
+    description: pH to keep
+    kind: setting
+    value: 7.4
+    s7: {area: DB2, offset: 4, encoding: float32}
+    modbus: {table: holding, address: 2, encoding: float32}
+  - name: tank_level_setpoint
+    description: Level to keep in the tank
+    unit: "%"
+    kind: setting
+    value: 78.0
+    s7: {area: DB2, offset: 8, encoding: float32}
+    modbus: {table: holding, address: 4, encoding: float32}
+  - name: chlorine_high_limit
+    description: Chlorine level that raises an alarm
+    unit: mg/l
+    kind: setting
+    value: 1.2
+    s7: {area: DB2, offset: 12, encoding: float32}
+    modbus: {table: holding, address: 6, encoding: float32}

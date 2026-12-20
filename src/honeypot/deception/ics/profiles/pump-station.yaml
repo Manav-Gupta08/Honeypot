@@ -1,0 +1,161 @@
+# A wastewater pump station run by a Modicon M340 controller.
+name: pump-station
+description: Wastewater pump station with two pumps, on a Modicon M340 controller
+modbus:
+  unit_ids: [1]
+  vendor_name: Schneider Electric
+  product_code: BMX P34 2020
+  revision: v2.9
+  coils: 256
+  discrete_inputs: 256
+  input_registers: 256
+  holding_registers: 512
+
+points:
+  # Commands
+  - name: pump_1_run
+    description: Run pump 1
+    kind: switch
+    value: 1
+    modbus: {table: coil, address: 0, encoding: bool}
+  - name: pump_2_run
+    description: Run pump 2
+    kind: switch
+    modbus: {table: coil, address: 1, encoding: bool}
+  - name: inlet_gate_open
+    description: Open the inlet gate
+    kind: switch
+    value: 1
+    modbus: {table: coil, address: 2, encoding: bool}
+  - name: alarms_enabled
+    description: Report alarms
+    kind: switch
+    value: 1
+    modbus: {table: coil, address: 3, encoding: bool}
+
+  # Feedback
+  - name: pump_1_running
+    description: Pump 1 is running
+    kind: status
+    value: 1
+    follows: pump_1_run
+    modbus: {table: discrete, address: 0, encoding: bool}
+  - name: pump_2_running
+    description: Pump 2 is running
+    kind: status
+    value: 1
+    follows: pump_2_run
+    modbus: {table: discrete, address: 1, encoding: bool}
+  - name: mains_present
+    description: Mains power present
+    kind: status
+    value: 1
+    modbus: {table: discrete, address: 2, encoding: bool}
+  - name: high_level_alarm
+    description: High level alarm
+    kind: status
+    modbus: {table: discrete, address: 3, encoding: bool}
+
+  # Measurements
+  - name: well_level
+    description: Level of the wet well
+    unit: m
+    kind: measurement
+    tracks: level_setpoint
+    swing: 0.12
+    period_seconds: 840
+    modbus: {table: input, address: 0, encoding: uint16, scale: 100}
+  - name: inlet_flow
+    description: Flow into the station
+    unit: m3/h
+    kind: measurement
+    value: 182.0
+    swing: 22.0
+    period_seconds: 1700
+    follows: inlet_gate_open
+    modbus: {table: input, address: 1, encoding: uint16, scale: 10}
+  - name: pump_1_flow
+    description: Flow of pump 1
+    unit: m3/h
+    kind: measurement
+    value: 185.0
+    swing: 4.0
+    period_seconds: 300
+    follows: pump_1_run
+    modbus: {table: input, address: 2, encoding: uint16, scale: 10}
+  - name: pump_2_flow
+    description: Flow of pump 2
+    unit: m3/h
+    kind: measurement
+    value: 179.0
+    swing: 4.0
+    period_seconds: 320
+    follows: pump_2_run
+    modbus: {table: input, address: 3, encoding: uint16, scale: 10}
+  - name: pump_1_current
+    description: Motor current of pump 1
+    unit: A
+    kind: measurement
+    value: 41.5
+    swing: 1.2
+    period_seconds: 300
+    follows: pump_1_run
+    modbus: {table: input, address: 4, encoding: uint16, scale: 10}
+  - name: pump_2_current
+    description: Motor current of pump 2
+    unit: A
+    kind: measurement
+    value: 40.8
+    swing: 1.2
+    period_seconds: 320
+    follows: pump_2_run
+    modbus: {table: input, address: 5, encoding: uint16, scale: 10}
+  - name: discharge_pressure
+    description: Pressure in the rising main
+    unit: bar
+    kind: measurement
+    value: 3.4
+    swing: 0.1
+    period_seconds: 200
+    follows: pump_1_run
+    modbus: {table: input, address: 6, encoding: uint16, scale: 100}
+  - name: cabinet_temperature
+    description: Temperature in the control cabinet
+    unit: C
+    kind: measurement
+    value: 27.0
+    swing: 2.5
+    period_seconds: 21600
+    modbus: {table: input, address: 7, encoding: int16, scale: 10}
+
+  # Settings
+  - name: level_setpoint
+    description: Level to keep in the wet well
+    unit: m
+    kind: setting
+    value: 2.4
+    modbus: {table: holding, address: 0, encoding: uint16, scale: 100}
+  - name: high_level_limit
+    description: Level that raises the alarm
+    unit: m
+    kind: setting
+    value: 3.6
+    modbus: {table: holding, address: 1, encoding: uint16, scale: 100}
+  - name: low_level_limit
+    description: Level that stops the pumps
+    unit: m
+    kind: setting
+    value: 0.8
+    modbus: {table: holding, address: 2, encoding: uint16, scale: 100}
+  - name: pump_speed
+    description: Speed of the pumps
+    unit: "%"
+    kind: setting
+    value: 85.0
+    modbus: {table: holding, address: 3, encoding: uint16, scale: 10}
+  - name: pressure_limit
+    description: Highest pressure in the rising main
+    unit: bar
+    kind: setting
+    value: 6.0
+    modbus: {table: holding, address: 4, encoding: uint16, scale: 100}

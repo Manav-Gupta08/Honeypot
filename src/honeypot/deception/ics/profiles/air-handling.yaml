@@ -1,0 +1,132 @@
+# The ventilation of an office floor, run by a building automation controller.
+name: air-handling
+description: Air handling unit of an office floor, on a building automation controller
+bacnet:
+  device_id: 240101
+  vendor_id: 24
+  vendor_name: Automated Logic Corporation
+  model_name: ME812u-LGR
+  firmware: BOOT 0.01:001 MAIN 6.00a:008
+  software: PRG:ahu_1
+  object_name: AHU-1
+  location: Level 1 plant room
+  description: Air handling unit, level 1
+modbus:
+  unit_ids: [1]
+  coils: 64
+  discrete_inputs: 64
+  input_registers: 64
+  holding_registers: 64
+
+points:
+  # Commands
+  - name: supply_fan_command
+    description: Run the supply fan
+    kind: switch
+    value: 1
+    bacnet: {object: binary-output, instance: 1}
+    modbus: {table: coil, address: 0, encoding: bool}
+  - name: exhaust_fan_command
+    description: Run the exhaust fan
+    kind: switch
+    value: 1
+    bacnet: {object: binary-output, instance: 2}
+    modbus: {table: coil, address: 1, encoding: bool}
+  - name: occupied_mode
+    description: Heat and cool for occupancy
+    kind: switch
+    value: 1
+    bacnet: {object: binary-value, instance: 1}
+    modbus: {table: coil, address: 2, encoding: bool}
+
+  # Feedback
+  - name: supply_fan_status
+    description: Supply fan is running
+    kind: status
+    value: 1
+    follows: supply_fan_command
+    bacnet: {object: binary-input, instance: 1}
+    modbus: {table: discrete, address: 0, encoding: bool}
+  - name: exhaust_fan_status
+    description: Exhaust fan is running
+    kind: status
+    value: 1
+    follows: exhaust_fan_command
+    bacnet: {object: binary-input, instance: 2}
+    modbus: {table: discrete, address: 1, encoding: bool}
+  - name: filter_alarm
+    description: The filter is dirty
+    kind: status
+    bacnet: {object: binary-input, instance: 3}
+    modbus: {table: discrete, address: 2, encoding: bool}
+
+  # Measurements
+  - name: zone_temperature
+    description: Temperature of the office
+    unit: C
+    kind: measurement
+    tracks: zone_setpoint
+    swing: 0.4
+    period_seconds: 1500
+    bacnet: {object: analog-input, instance: 1}
+    modbus: {table: input, address: 0, encoding: int16, scale: 10}
+  - name: supply_air_temperature
+    description: Temperature of the supply air
+    unit: C
+    kind: measurement
+    tracks: supply_air_setpoint
+    swing: 0.6
+    period_seconds: 420
+    bacnet: {object: analog-input, instance: 2}
+    modbus: {table: input, address: 1, encoding: int16, scale: 10}
+  - name: outside_air_temperature
+    description: Temperature of the outside air
+    unit: C
+    kind: measurement
+    value: 12.5
+    swing: 4.0
+    period_seconds: 86400
+    bacnet: {object: analog-input, instance: 3}
+    modbus: {table: input, address: 2, encoding: int16, scale: 10}
+  - name: duct_pressure
+    description: Pressure in the supply duct
+    unit: Pa
+    kind: measurement
+    value: 245.0
+    swing: 8.0
+    period_seconds: 240
+    follows: supply_fan_command
+    bacnet: {object: analog-input, instance: 4}
+    modbus: {table: input, address: 3, encoding: uint16}
+  - name: carbon_dioxide
+    description: Carbon dioxide in the office
+    unit: ppm
+    kind: measurement
+    value: 640.0
+    swing: 90.0
+    period_seconds: 5400
+    bacnet: {object: analog-input, instance: 5}
+    modbus: {table: input, address: 4, encoding: uint16}
+
+  # Settings
+  - name: zone_setpoint
+    description: Temperature to keep in the office
+    unit: C
+    kind: setting
+    value: 21.5
+    bacnet: {object: analog-value, instance: 1}
+    modbus: {table: holding, address: 0, encoding: int16, scale: 10}
+  - name: supply_air_setpoint
+    description: Temperature of the air to supply
+    unit: C
+    kind: setting
+    value: 17.0
+    bacnet: {object: analog-value, instance: 2}
+    modbus: {table: holding, address: 1, encoding: int16, scale: 10}
+  - name: outside_air_damper
+    description: Position of the outside air damper
+    unit: "%"
+    kind: setting
+    value: 25.0
+    bacnet: {object: analog-output, instance: 1}
+    modbus: {table: holding, address: 2, encoding: uint16, scale: 10}
