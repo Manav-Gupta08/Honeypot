@@ -10,7 +10,8 @@ means writing protocol behaviour, not infrastructure.
 
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
 > SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
-> device web interfaces, MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested.
+> device web interfaces, Modbus, S7comm, BACnet, MySQL, PostgreSQL, Redis, MongoDB and
+> Elasticsearch are implemented and tested.
 > Further protocols, analytics, a dashboard and distributed deployment are planned;
 > see the [roadmap](docs/roadmap.md). Only features described as implemented below
 > exist.
@@ -84,6 +85,17 @@ means writing protocol behaviour, not infrastructure.
   with default passwords. Each attacker can change settings, passwords and DNS servers
   for themselves. It recognises exploits of 13 well-known device flaws and a login
   bypass, and runs injected commands in the simulated shell of an embedded system.
+- **Industrial honeypots** (level 2), which run a simulated process that reacts to what
+  attackers change: stop a pump and its flow stops. Each attacker sees only their own
+  changes, and device profiles in YAML describe the device and its process.
+  - **Modbus**: a controller over Modbus/TCP. It recognises writes, attempts to silence
+    or program the controller, and scans.
+  - **S7comm**: a SIMATIC S7-300 with system status lists, program blocks and an optional
+    password. It records loaded blocks by hash and passwords in clear text, and
+    recognises writes, stops and changes to the program.
+  - **BACnet**: a building controller over UDP, with replies bounded against
+    amplification. It recognises searches, writes, restarts and attempts to silence the
+    device.
 - **DNS honeypot** (level 2): an authoritative-only server over UDP and TCP that
   records queries and recognises zone transfers, fingerprinting and open resolver
   probes. It never recurses, and its UDP replies are bounded against amplification.
@@ -195,6 +207,10 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [CoAP honeypot](docs/protocols/coap.md) | Decoy resources, uploads and the amplification guard |
 | [UPnP honeypot](docs/protocols/upnp.md) | SSDP discovery, port mappings and router exploits |
 | [Device web interface honeypot](docs/protocols/device-web.md) | Router, camera and NAS pages, device exploits and injected commands |
+| [Modbus honeypot](docs/protocols/modbus.md) | Functions, writes and scans |
+| [S7comm honeypot](docs/protocols/s7comm.md) | Variables, status lists, program blocks and passwords |
+| [BACnet honeypot](docs/protocols/bacnet.md) | Objects, priorities, device control and the amplification guard |
+| [Device profiles](docs/device-profiles.md) | The industrial devices and processes, and how to write your own |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |

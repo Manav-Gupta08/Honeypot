@@ -59,7 +59,9 @@ These properties are enforced in code and covered by automated tests.
   honeypot refuses every login, so no desktop, drive or other channel is ever opened,
   and the VNC desktop is a single colour on which keystrokes and clipboard text are
   only recorded. MQTT messages and CoAP requests are recorded and control
-  nothing: a changed CoAP resource is a value in memory.
+  nothing: a changed CoAP resource is a value in memory. The Modbus, S7comm and BACnet
+  honeypots control no equipment: their process is computed, and program blocks loaded
+  over S7comm are never interpreted.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
   `wget`, `curl` and the other network commands of the simulated shell only pretend.
@@ -70,7 +72,9 @@ These properties are enforced in code and covered by automated tests.
   token that names another server is only recorded. The MQTT honeypot never delivers
   a message to any connection but the one that sent it, so it cannot relay commands
   between bots, and the CoAP honeypot refuses to act as a proxy.
-  UPnP port mappings forward nothing, and event callbacks are never contacted.
+  UPnP port mappings forward nothing, and event callbacks are never contacted. The
+  industrial honeypots do not act as a gateway or router to other devices, and the BACnet
+  honeypot sends no broadcasts and refuses to manage them.
   Commands injected into the device web interface run in the simulated shell, and
   changed DNS servers are only shown. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
@@ -81,7 +85,8 @@ These properties are enforced in code and covered by automated tests.
   in the session's in-memory filesystem, within a per-session quota, and discarded
   when the connection ends. Files sent over SMB are kept in the connection's copy of
   the shares in the same way. Files that commands injected into the device web interface
-  write are kept in memory for each source address, within a quota.
+  write are kept in memory for each source address, within a quota. Program blocks loaded
+  over S7comm are hashed as they arrive and not kept.
 - **Bounded resources.** Each listener enforces limits on:
   - total connections,
   - connections per source,
@@ -103,13 +108,16 @@ These properties are enforced in code and covered by automated tests.
   CoAP honeypot bounds uploads and the values each source address changes, for at most
   `max_tracked_sources` addresses, and the UPnP honeypot the port mappings in the same
   way. The device web interface honeypot bounds the logins, users, settings and files of
-  each address, for at most `max_tracked_sources` addresses. The event queue is bounded: when it is full,
+  each address, for at most `max_tracked_sources` addresses. The industrial honeypots
+  bound message and block sizes, and a source address can change only the fixed memory or
+  objects of the device, for at most `max_tracked_sources` addresses. The event queue is bounded: when it is full,
   events are dropped and counted, and the services keep working.
 - **No reflection amplification.** UDP replies are capped at a configurable multiple
   of the request size. The DNS honeypot sends a truncated reply, or none, when a full
   one would exceed the cap, and drops DNS responses sent to it. The CoAP honeypot
   splits long replies into blocks that fit the cap, sends no notifications, and drops
-  responses sent to it. The UPnP honeypot leaves out SSDP responses that exceed the cap.
+  responses sent to it. The UPnP honeypot leaves out SSDP responses that exceed the cap,
+  and the BACnet honeypot answers with a short abort instead.
 - **Linear-time detection.** Every detection pattern is tested against long
   adversarial inputs to rule out catastrophic backtracking (ReDoS).
 - **Safe output.** Attacker-controlled text is escaped before it reaches a terminal

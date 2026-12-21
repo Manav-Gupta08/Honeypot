@@ -62,6 +62,19 @@ All notable changes to this project are documented in this file. The format foll
   exploits of 13 well-known device flaws, the login bypass of Hikvision cameras, DNS
   changes, and firmware and configuration uploads, and runs injected commands in the
   simulated shell.
+- Modbus/TCP honeypot: a controller with a simulated process that reacts to writes. It
+  recognises writes, listen only mode, restarts, UMAS and scans for units, functions and
+  addresses.
+- S7comm honeypot that looks like a SIMATIC S7-300: variables, system status lists,
+  program blocks, stop and start, the clock and an optional password. Loaded blocks are
+  recorded by hash, passwords in clear text, and changes to the process or the program
+  are recognised.
+- BACnet/IP honeypot: a building controller with objects, priority arrays, restarts and
+  communication control. Answers that exceed the amplification guard are replaced by an
+  abort.
+- Device profiles that describe an industrial device, its process and where Modbus,
+  S7comm and BACnet have each value. Built in are `pump-station`, `water-treatment` and
+  `air-handling`.
 - System profile `embedded-linux`, a MIPS device with BusyBox, on which the simulated
   shell and its tools act like BusyBox's. The shell also gained the commands
   `ifconfig`, `route`, `tftp` and `ftpget`, and runs commands of several lines, with
