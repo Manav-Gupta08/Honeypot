@@ -233,6 +233,7 @@ Plugins in this repository share helpers that third-party plugins may use as wel
 | `honeypot.deception.database.keys` | `server_tls_context`, which generates a certificate, or loads one kept in a directory, for a TLS server context. |
 | `honeypot.deception.ntlm` | The server side of an NTLM login, as used by the SMB and RDP honeypots: `unwrap` finds the NTLM message in a raw or SPNEGO token, `build_challenge` answers a `NEGOTIATE`, and `parse_authenticate` reads the answer, which can be checked against a password and written in hashcat's format. `spnego_response` wraps a reply in SPNEGO. |
 | `honeypot.deception.iot.common` | For IoT decoys: `payload_text`, which shows a payload as text or hex, and `downloads_file`, which recognises commands that download a file. |
+| `honeypot.deception.ics` | For industrial decoys: `profile` loads device profiles, `process` computes the values and maps them to the memory of a controller for one source address, and `common` has `DeviceSettings`, the settings that choose a profile, and functions that record requests and findings. |
 | `honeypot.deception.windows` | `WindowsHostSettings`, the settings that name an imitated Windows host and its version, with `identity()` for NTLM challenges, and `now_filetime` for Windows timestamps. |
 
 ## Security requirements for plugins

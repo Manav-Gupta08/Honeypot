@@ -60,6 +60,9 @@ Pure logic, without sockets:
   and its detection rules,
 - the device web interface's pages and forms, its exploit table, its detection rules
   and the camera's picture,
+- the industrial process and the validation of device profiles, the Modbus, S7comm and
+  BACnet codecs with malformed messages, and each device's functions, error codes,
+  passwords and detections,
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
@@ -123,6 +126,15 @@ Real sockets on loopback:
   exploits: logins and sessions, changes kept for each source address, uploads and
   downloads, the login bypass, and for each known exploit that the vulnerable device
   runs the command and another device does not.
+- **Modbus honeypot** with the pymodbus client and raw packets: reading, writes that
+  change the process and last for the source address, identification, listen only mode and
+  malformed messages.
+- **S7comm honeypot** with the python-snap7 client and raw packets: variables, status
+  lists, the clock, stop and start, copying and loading blocks and their limit, passwords,
+  refused addresses, messages in parts and malformed ones.
+- **BACnet honeypot** with the bacpypes3 client and raw datagrams: discovery, reading,
+  writes with priorities, the amplification guard, passwords, silencing the device, routed
+  and forwarded messages, broadcast management and malformed ones.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -144,9 +156,9 @@ Real sockets on loopback:
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
   commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP, VNC,
-  MQTT, CoAP, UPnP and device web interface sessions that ask for forwarding, active mode, recursion, mail
-  relaying, proxying, callbacks, shares or servers on other hosts, or that type, paste or publish commands that fetch
-  URLs.
+  MQTT, CoAP, UPnP, device web interface, Modbus, S7comm and BACnet sessions that ask for
+  forwarding, active mode, recursion, mail relaying, proxying, callbacks, shares, servers or
+  devices elsewhere, or that type, paste or publish commands that fetch URLs.
 
 ### End-to-end tests (`tests/end_to_end`)
 
