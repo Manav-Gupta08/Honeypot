@@ -45,7 +45,7 @@ first 100.
 | `connection.closed` | A TCP connection ends | `reason`, `duration_seconds`, `bytes_received`, `bytes_sent` |
 | `authentication.attempt` | Credentials are submitted | `method`, `username`, `password` (nullable), `target` (nullable), `key_fingerprint` (nullable), `domain` (nullable), `workstation` (nullable), `credential_hash` (nullable) |
 | `authentication.success` | A simulated login is accepted | `method`, `username` |
-| `command.executed` | A command is submitted to a simulated system | `command`, `working_directory` (nullable), `prompt` (nullable) |
+| `command.executed` | A command is submitted to a simulated system, or a request to an industrial device | `command`, `working_directory` (nullable), `prompt` (nullable) |
 | `request.received` | An HTTP, CoAP or SSDP request is parsed | `method`, `target`, `path`, `query`, `http_version`, `host`, `user_agent`, `headers` (list of `[name, value]`), `body_size`, `body_sha256`, `body_preview`, `body_truncated` |
 | `file.uploaded` | A client sends a file | `filename`, `size`, `sha256`, `content_type`, `truncated` |
 | `file.downloaded` | A client retrieves a file or reads a decoy mail message | same as `file.uploaded` |
@@ -67,7 +67,8 @@ Field notes:
   (PostgreSQL), `scram-sha-1` or `scram-sha-256` (MongoDB), and
   `mysql_native_password` or `mysql_clear_password` (MySQL), `plain` or `login`
   (SMTP, POP3, IMAP), `ntlmv2`, `ntlmv1` or `anonymous` (SMB, RDP), `vnc` or
-  `none` (VNC), and `password` or `anonymous` (MQTT).
+  `none` (VNC), `password` or `anonymous` (MQTT), `s7-session-password` (S7comm) and
+  `bacnet-password` (BACnet). The last two have no username.
 - `password` is null when the client proved knowledge of a password without
   sending it, as hashed database logins, NTLM and VNC authentication do, and the
   password was not among the ones the decoy checked. See [database

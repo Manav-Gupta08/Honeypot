@@ -201,6 +201,26 @@
   changed. Restarting the honeypot resets all of them. See [the device web interface
   honeypot](protocols/device-web.md#changes).
 
+**A value written over Modbus, S7comm or BACnet does not stay or is not seen elsewhere**
+
+: Measurements are computed, so what is written over them is replaced at once; write a
+  setpoint or a switch instead. Changes are seen only by the source address and over the
+  protocol that made them. See [the process](device-profiles.md#the-process).
+
+**A BACnet program finds no device, or misses some values**
+
+: It searches by broadcast, which may not reach the honeypot: add the device by its
+  address. If values are missing, raise `limits.connection_rate_per_source` and
+  `limits.connection_burst_per_source` of the BACnet instance, as the example
+  configuration does, because every request counts as one datagram. See [the BACnet
+  honeypot](protocols/bacnet.md).
+
+**An S7 client cannot connect**
+
+: The controller answers in rack 0 at slot 2 or 0 only. Programming software for S7-1200
+  and S7-1500 controllers speaks S7comm-plus, which is not supported. See [the S7comm
+  honeypot](protocols/s7comm.md#behaviour).
+
 **A VNC viewer shows a screen of one colour**
 
 : That is the desktop: nothing on it reacts. What is typed on it and pasted to it is

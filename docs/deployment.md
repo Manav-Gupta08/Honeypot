@@ -62,10 +62,12 @@ or any host directory other than configuration into the container.
 | 25/tcp | SMTP | 2525 |
 | 53/udp, 53/tcp | DNS | 5053 |
 | 80/tcp | HTTP | 8080 |
+| 102/tcp | S7comm | 10102 |
 | 110/tcp | POP3 | 2110 |
 | 139/tcp | SMB over NetBIOS | 2139 |
 | 143/tcp | IMAP | 2143 |
 | 445/tcp | SMB | 2445 |
+| 502/tcp | Modbus | 5020 |
 | 1883/tcp | MQTT | 1883 |
 | 1900/udp | SSDP (UPnP) | 1900 |
 | 3306/tcp | MySQL | 3306 |
@@ -79,6 +81,7 @@ or any host directory other than configuration into the container.
 | 9200/tcp | Elasticsearch | 9200 |
 | 27017/tcp | MongoDB | 27017 |
 | 30000-30009/tcp | FTP passive data | 30000-30009 |
+| 47808/udp | BACnet | 47808 |
 
 Before starting the container:
 - **Move the host's own SSH server** to another port, such as 2200, and restrict it
@@ -105,6 +108,11 @@ or `storage_quota_bytes` on smaller hosts.
 The SMB honeypot keeps the files each connection uploads in memory until the
 connection ends. Each connection can add at most `limits.max_bytes_per_session`
 (4 MiB by default), so the instance's `max_connections` bounds the total.
+
+The Modbus and S7comm honeypots in the image both use the `water-treatment` device profile,
+so they show the same plant. The BACnet honeypot is a building controller, which would be a
+device of its own. No real host runs all of these services: publish those that fit the
+machine you want to imitate.
 
 Drop the entries of services you do not want to run from both `ports` and the
 configuration.
