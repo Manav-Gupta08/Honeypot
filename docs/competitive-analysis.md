@@ -147,7 +147,7 @@ No code from these projects is used in Honeypot.
 | Remote desktop (RDP, VNC) | Not listed | Not listed | Not listed | Basic | Credentials | Via components | RDP with NTLM hashes and BlueKeep scan detection, VNC with password hashes, keystrokes and clipboard text | More remote desktop behaviour |
 | IoT and messaging | No | MQTT among its services | No | Not listed | Not listed | Via components | MQTT broker with decoy devices, CoAP device, UPnP router and web interfaces of a router, camera and NAS; device takeover, known exploit and download detection | Further protocols, such as RTSP |
 | Databases | No | Selected | No | Selected | Credentials | Via components | MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch with per-source data and attack detection | More engines |
-| Industrial | No | No | Strong | No | No | Via Conpot | No | Phase 7 |
+| Industrial | No | No | Strong | No | No | Via Conpot | Modbus, S7comm and BACnet with device profiles, one simulated process that reacts to writes, program block recording and write detection | Further protocols, such as EtherNet/IP and IEC 60870-5-104 |
 | Malware capture | Downloads | Strong | No | No | No | Via components | Upload hashes only | Phase 9 |
 | Common event schema | Own | Own | Own | Own | Own | Normalised in the pipeline | Yes | Yes |
 | Cross-protocol correlation | No | No | No | No | No | Through dashboards | No | Phase 10 |

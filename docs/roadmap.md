@@ -29,7 +29,7 @@ protocol-aware behaviour and pass protocol and integration tests.
 | 4 | Database honeypots | Done |
 | 5 | Email, file-sharing and remote-management services | Done |
 | 6 | IoT and messaging protocols | Done |
-| 7 | Industrial control systems | Planned |
+| 7 | Industrial control systems | Done |
 | 8 | Cloud and infrastructure deception | Planned |
 | 9 | Malware collection and static analysis | Planned |
 | 10 | Behaviour analysis and threat intelligence | Planned |
@@ -138,9 +138,19 @@ protocol-aware behaviour and pass protocol and integration tests.
       exploits, and run injected commands in the simulated shell
 - [x] Embedded Linux system profile, with a shell and tools that act like BusyBox's
 
+### Phase 7: industrial control systems
+
+- [x] Device profiles in YAML and a simulated process that every protocol shows, with
+      changes kept for each source address
+- [x] Modbus/TCP: reading, writing, diagnostics and identification, with detection of
+      writes, listen only mode, restarts, UMAS and scans
+- [x] S7comm: variables, system status lists, program blocks, stop and start, the clock
+      and passwords, with loaded blocks recorded by hash
+- [x] BACnet/IP: discovery, properties, priority arrays, restarts and communication
+      control, with replies that stay within the amplification guard
+
 ### Later phases
 
-- [ ] Phase 7: Modbus/TCP, S7comm, BACnet, with device profiles
 - [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
 - [ ] Phase 9: quarantined sample storage, static analysis, YARA scanning
 - [ ] Phase 10: behaviour analysis, cross-protocol correlation, MITRE ATT&CK
