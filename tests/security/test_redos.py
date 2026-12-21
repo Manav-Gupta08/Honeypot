@@ -15,6 +15,8 @@ import pytest
 from honeypot.deception.files.smb import files as smb_files
 from honeypot.deception.files.smb import rpc as smb_rpc
 from honeypot.deception.files.smb import settings as smb_settings
+from honeypot.deception.ics import profile as ics_profile
+from honeypot.deception.ics.s7comm import codec as s7comm_codec
 from honeypot.deception.infrastructure.dns import zone
 from honeypot.deception.iot import common as iot_common
 from honeypot.deception.iot.coap import rules as coap_rules
@@ -119,6 +121,8 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         upnp_plugin,
         upnp_rules,
         device_exploits,
+        ics_profile,
+        s7comm_codec,
     )
     for module in modules:
         for attribute, value in vars(module).items():
