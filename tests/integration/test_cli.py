@@ -67,6 +67,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
     assert lines[0].split() == ["ID", "VERSION", "CATEGORY", "PROTOCOLS", "LEVELS", "NAME"]
     rows = {line.split()[0]: line for line in lines[1:]}
     assert sorted(rows) == [
+        "bacnet",
         "coap",
         "device-web",
         "dns",
@@ -74,6 +75,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
         "ftp",
         "http",
         "imap",
+        "modbus",
         "mongodb",
         "mqtt",
         "mysql",
@@ -81,6 +83,7 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
         "postgresql",
         "rdp",
         "redis",
+        "s7comm",
         "smb",
         "smtp",
         "ssh",
@@ -93,6 +96,9 @@ def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
     assert "dns/udp:5053, dns/tcp:5053" in rows["dns"]
     assert "ssdp/udp:1900, upnp/tcp:5000" in rows["upnp"]
     assert "http/tcp:8088" in rows["device-web"]
+    assert "modbus/tcp:5020" in rows["modbus"]
+    assert "s7comm/tcp:10102" in rows["s7comm"]
+    assert "bacnet/udp:47808" in rows["bacnet"]
 
 
 def test_plugins_show(capsys: pytest.CaptureFixture[str]) -> None:
