@@ -335,6 +335,46 @@ honeypots:
       #   - {username: admin, password: admin}
       #   - {username: root, password: "*", allow: false}
 
+  # Industrial controller that speaks Modbus/TCP. Its process reacts to what is written.
+  # The honeypots below take their values from a device profile; Modbus and S7comm show
+  # the same plant if both use water-treatment.
+  - plugin: modbus
+    name: modbus
+    listen:
+      - host: 127.0.0.1
+        port: 5020
+    settings:
+      device_profile: pump-station   # pump-station, water-treatment or air-handling
+      # device_profile_path: profiles/my-plant.yaml   # instead of device_profile
+
+  # SIMATIC S7-300 controller. Loaded program blocks are hashed and thrown away.
+  - plugin: s7comm
+    name: s7comm
+    listen:
+      - host: 127.0.0.1
+        port: 10102
+    settings:
+      device_profile: water-treatment
+      max_block_bytes: 262144
+      # serial_number: S C-B1U12345678  # random at every start if unset
+      # password: plant1             # needed to stop or program the controller
+
+  # Building automation controller that speaks BACnet/IP. An answer longer than
+  # max_response_ratio allows is replaced by a short refusal.
+  - plugin: bacnet
+    name: bacnet
+    listen:
+      - host: 127.0.0.1
+        port: 47808
+    limits:
+      max_response_ratio: 3.0
+      connection_rate_per_source: 50 # datagrams per second: tools read many values
+      connection_burst_per_source: 100
+    settings:
+      device_profile: air-handling
+      # device_id: 240101            # instead of the number in the profile
+      # password: filters            # needed to restart or silence the device
+
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
   - plugin: dns

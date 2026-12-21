@@ -149,6 +149,30 @@ honeypots:
     settings:
       device: router
 
+  - plugin: modbus
+    name: modbus
+    listen:
+      - host: 0.0.0.0
+        port: 5020
+    settings:
+      # The plant that the S7comm honeypot shows as well.
+      device_profile: water-treatment
+
+  - plugin: s7comm
+    name: s7comm
+    listen:
+      - host: 0.0.0.0
+        port: 10102
+
+  - plugin: bacnet
+    name: bacnet
+    listen:
+      - host: 0.0.0.0
+        port: 47808
+    limits:
+      connection_rate_per_source: 50
+      connection_burst_per_source: 100
+
   - plugin: redis
     name: redis
     listen:
