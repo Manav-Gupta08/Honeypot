@@ -41,7 +41,7 @@ ENV PATH=/opt/honeypot/bin:$PATH \
 USER honeypot:honeypot
 WORKDIR /var/lib/honeypot
 VOLUME ["/var/lib/honeypot"]
-EXPOSE 1883 1900/udp 2110 2121 2139 2143 2222 2323 2445 2525 3306 3389 5000 5020 5053/tcp 5053/udp 5432 5683/udp 5900 6379 8080 8088 9200 10102 27017 30000-30009 47808/udp
+EXPOSE 1883 1900/udp 2110 2121 2139 2143 2222 2323 2375 2445 2525 3306 3389 5000 5020 5053/tcp 5053/udp 5432 5683/udp 5900 6379 6443 8080 8088 8169 9000 9200 10102 10250 27017 30000-30009 47808/udp
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["honeypot", "health", "--status-file", "/var/lib/honeypot/status.json", "--max-age", "60"]

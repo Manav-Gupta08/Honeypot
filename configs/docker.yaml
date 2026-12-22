@@ -173,6 +173,38 @@ honeypots:
       connection_rate_per_source: 50
       connection_burst_per_source: 100
 
+  # A real metadata service answers only inside its own cloud network. The compose
+  # file therefore does not publish this port.
+  - plugin: cloud-metadata
+    name: metadata
+    listen:
+      - host: 0.0.0.0
+        port: 8169
+
+  - plugin: s3
+    name: storage
+    listen:
+      - host: 0.0.0.0
+        port: 9000
+
+  - plugin: docker
+    name: docker
+    listen:
+      - host: 0.0.0.0
+        port: 2375
+
+  - plugin: kubernetes
+    name: kubernetes
+    listen:
+      - host: 0.0.0.0
+        port: 6443
+        protocol: kubernetes
+      - host: 0.0.0.0
+        port: 10250
+        protocol: kubelet
+    settings:
+      key_directory: /var/lib/honeypot/tls
+
   - plugin: redis
     name: redis
     listen:

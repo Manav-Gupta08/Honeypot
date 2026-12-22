@@ -47,6 +47,16 @@ telemetry:
     - type: sqlite
       path: ../var/honeypot.db
 
+# Made-up values that you planted somewhere, for example in a document or a password
+# store. When any honeypot sees one in use, it records a canary.triggered event.
+# canary_tokens:
+#   - name: wiki-vpn-password
+#     value: Summer-Lake-4471        # 8 to 1024 characters that nothing else contains
+#     kind: credential               # credential, url, hostname, document or other
+#   - name: finance-share
+#     value: files.corp.example.com
+#     kind: hostname
+
 honeypots:
   # A default nginx welcome page. The smallest possible web footprint.
   - plugin: http                  # required: plugin id (see `honeypot plugins list`)
@@ -374,6 +384,59 @@ honeypots:
       device_profile: air-handling
       # device_id: 240101            # instead of the number in the profile
       # password: filters            # needed to restart or silence the device
+
+  # Metadata service of a cloud instance. It hands out made-up credentials that every
+  # honeypot recognises when they are used. A real one answers at 169.254.169.254.
+  - plugin: cloud-metadata
+    name: metadata
+    listen:
+      - host: 127.0.0.1
+        port: 8169
+    settings:
+      provider: aws                  # aws, gcp or azure
+      # role: web-app-role           # whose credentials are handed out
+      # require_token: true          # IMDSv2 only
+      # region: eu-west-1            # defaults to a common region of the provider
+
+  # S3 compatible storage. It accepts the access keys that the other honeypots hand out.
+  - plugin: s3
+    name: storage
+    listen:
+      - host: 127.0.0.1
+        port: 9000
+    settings:
+      region: us-east-1
+      # buckets:                     # replaces the default buckets
+      #   acme-backups:
+      #     public: true             # anyone may list and read it
+      #     objects:
+      #       app/.env: "DB_PASSWORD={{ password }}\n"
+
+  # Docker engine that is open to anyone. Containers run in the simulated shell.
+  - plugin: docker
+    name: docker
+    listen:
+      - host: 127.0.0.1
+        port: 2375
+    settings:
+      system_profile: ubuntu-server  # the machine below the containers
+      max_containers: 8              # containers one source address may create
+
+  # Kubernetes API server and kubelet, over HTTPS with a generated certificate.
+  - plugin: kubernetes
+    name: kubernetes
+    listen:
+      - host: 127.0.0.1
+        port: 6443
+        protocol: kubernetes
+      - host: 127.0.0.1
+        port: 10250
+        protocol: kubelet
+    settings:
+      anonymous_access: true         # false lets only clients with a token in
+      key_directory: ../var/tls
+      # tokens:
+      #   - {token: made-up-token-for-ci, username: ci-deployer}
 
   # Authoritative DNS over UDP and TCP on the same port. Names outside the zones
   # are refused, so the server cannot be used as an open resolver.
