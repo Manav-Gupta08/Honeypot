@@ -2,13 +2,13 @@
 
 Every observation is recorded as an event. All events share one envelope. The `data`
 payload depends on the event type and is validated against a fixed model for that
-type. The schema is versioned: this document describes version `1.3`.
+type. The schema is versioned: this document describes version `1.4`.
 
 ## Envelope
 
 | Field | Type | Description |
 |---|---|---|
-| `schema_version` | string | `"1.3"` for events written by this version. Events of versions `1.0` to `1.2` are still read. |
+| `schema_version` | string | `"1.4"` for events written by this version. Events of versions `1.0` to `1.3` are still read. |
 | `event_id` | UUID | Unique id of the event. Used to de-duplicate retried deliveries. |
 | `type` | string | One of the [event types](#event-types). |
 | `timestamp` | string | UTC time with microseconds, in ISO 8601 format. |
@@ -55,10 +55,11 @@ first 100.
 | `client.identified` | A client announces its software | `software`, `detail` (nullable) |
 | `query.received` | A DNS query is answered | `name`, `query_type`, `query_class`, `opcode`, `recursion_desired`, `response_code`, `transaction_id` |
 | `database.query` | A database decoy receives a statement or command | `statement`, `operation`, `database` (nullable), `error` (nullable) |
+| `canary.triggered` | An event contains a [canary token](canary-tokens.md) | `canary`, `kind`, `field`, `issued_by` (nullable), `issued_to` (nullable), `related_event_id` |
 | `email.received` | A mail honeypot receives a message | `helo`, `mail_from`, `recipients`, `authenticated_as`, `subject`, `message_id`, `size`, `sha256`, `headers`, `body_preview`, `truncated`, `attachments`, `urls` |
 
-`related_event_id` links a finding to the `request.received` or `database.query`
-event that caused it.
+`related_event_id` links a finding to the event that caused it, such as a
+`request.received` or `database.query` event.
 
 Field notes:
 - `method` of `authentication.attempt` names how the credentials arrived:
@@ -68,12 +69,15 @@ Field notes:
   `mysql_native_password` or `mysql_clear_password` (MySQL), `plain` or `login`
   (SMTP, POP3, IMAP), `ntlmv2`, `ntlmv1` or `anonymous` (SMB, RDP), `vnc` or
   `none` (VNC), `password` or `anonymous` (MQTT), `s7-session-password` (S7comm) and
-  `bacnet-password` (BACnet). The last two have no username.
+  `bacnet-password` (BACnet). The last two have no username. The cloud honeypots use
+  `aws-sigv4` and `aws-sigv2` (S3), `docker-registry` (Docker), and `kubernetes-token` and
+  `http-basic` (Kubernetes).
 - `password` is null when the client proved knowledge of a password without
   sending it, as hashed database logins, NTLM and VNC authentication do, and the
   password was not among the ones the decoy checked. See [database
   logins](#database-logins).
-- `target` is the database a database client logs in to, when it names one.
+- `target` is the database a database client logs in to, when it names one, the bucket and
+  key of a signed S3 request, or the registry whose credentials a Docker client sends.
 - `key_fingerprint` is the SHA256 fingerprint of an offered SSH public key, in the
   format `ssh-keygen -l` prints.
 - `domain` and `workstation` are the Windows domain and computer name an SMB or RDP
@@ -95,6 +99,7 @@ Field notes:
   CoAP honeypot](protocols/coap.md#events). SSDP searches are recorded the same way; see
   [the UPnP honeypot](protocols/upnp.md#events).
 - `query.received` is described in [the DNS honeypot](protocols/dns.md#events).
+- `canary.triggered` is described in [canary tokens](canary-tokens.md#the-event).
 - `database.query` is described [below](#database-queries).
 - `email.received` is described [below](#email-messages).
 
@@ -170,7 +175,7 @@ delivered in the order they were emitted.
 | `user-agent:missing` | HTTP | The request had no `User-Agent` header. |
 | `tool:<name>` | HTTP | The `User-Agent` matches a known tool, for example `tool:sqlmap` or `tool:nikto`. |
 | `proxy-request` | HTTP | The request target was an absolute URL (a proxy request). |
-| `command:<kind>` | SSH, Telnet | What a command line tried to do, for example `command:download` or `command:persistence`. See [command tags](simulated-system.md#command-tags). |
+| `command:<kind>` | Honeypots with a [simulated system](simulated-system.md) | What a command line tried to do, for example `command:download` or `command:persistence`. See [command tags](simulated-system.md#command-tags). |
 | `client:<name>` | SSH | The client software, for example `client:openssh` or `client:libssh`. |
 | `ssh:scp` | SSH | A file received through `scp`. |
 | `ssh:forwarding` | SSH | A refused port forwarding request. |
@@ -183,7 +188,7 @@ delivered in the order they were emitted.
 
 ```json
 {
-  "schema_version": "1.3",
+  "schema_version": "1.4",
   "event_id": "9c6c1f5e-2d0b-4a55-9b1e-3f0f6f0ad3c2",
   "type": "exploit.attempt",
   "timestamp": "YYYY-MM-DDTHH:MM:SS.ffffffZ",

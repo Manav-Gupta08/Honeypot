@@ -1,7 +1,8 @@
 # Simulated system
 
 The SSH, Telnet and FTP honeypots put a simulated Linux machine behind their logins,
-and the device web interface honeypot runs injected commands on one.
+and the device web interface honeypot runs injected commands on one. The Docker and
+Kubernetes honeypots use one for every container and one for the machine below them.
 It is described by a *system profile* and works the same for all of them. Nothing an
 attacker does reaches the host: there is no real shell, no subprocess, no real file
 access and no network access. Every command line is recorded as a
@@ -11,8 +12,10 @@ access and no network access. Every command line is recorded as a
 
 | Profile | Machine | Default of |
 |---|---|---|
-| `ubuntu-server` | Ubuntu server on x86-64 | SSH, Telnet, FTP |
+| `ubuntu-server` | Ubuntu server on x86-64 | SSH, Telnet, FTP, and the machine below the containers of [Docker](protocols/docker.md) and [Kubernetes](protocols/kubernetes.md) |
 | `embedded-linux` | Router, camera or other device on MIPS, running BusyBox | [Device web interface](protocols/device-web.md) |
+| `alpine-container` | Alpine Linux 3.19 container with BusyBox | Containers of Alpine, BusyBox and Docker images |
+| `debian-container` | Debian 12 container | Containers of all other images |
 
 `ubuntu-server` imitates a small Ubuntu 20.04.6 LTS web server:
 
@@ -45,6 +48,10 @@ Telnet honeypot. On such a system the shell acts like BusyBox's: the prompt is `
 error messages have its wording, and `ps`, `top`, `df`, `free`, `mount`, `ping`,
 `wget`, `tftp` and others print in its format.
 
+The two container profiles hold only what the base images of Alpine and Debian contain and a
+few common tools. Host name, address, processes and environment come from the container, and
+the kernel, CPU and memory from the machine below it.
+
 ### Times
 
 Boot time, installation time and kernel build time are set when the honeypot
@@ -71,11 +78,13 @@ Every connection gets its own copy of the filesystem. Changes are visible for th
 rest of that connection, for example a file uploaded with `scp` and then run, and
 are discarded when the connection ends. On SSH, the channels of one connection share
 a copy, as processes of one machine do. The device web interface honeypot keeps a copy
-for each source address instead, as web requests often use a new connection each.
+for each source address instead, as web requests often use a new connection each. So do the
+Docker and Kubernetes honeypots, with a copy for the machine and one for each container.
 
 What a session may write is limited by these settings. The defaults are those of the
-SSH, Telnet and FTP honeypots; the [device web interface](protocols/device-web.md#settings)
-has its own:
+SSH, Telnet and FTP honeypots; the [device web interface](protocols/device-web.md#settings),
+[Docker](protocols/docker.md#settings) and [Kubernetes](protocols/kubernetes.md#settings)
+honeypots have their own:
 
 | Key | Default | Description |
 |---|---|---|
@@ -113,6 +122,9 @@ Commands are implemented in Python. They cover:
 - **Administration:** `crontab`, `passwd`, `chpasswd`, `useradd`, `usermod`,
   `systemctl`, `service`, `iptables`, `ufw`, `kill`, `sudo`, `su`.
 - **Interpreters:** `sh`, `bash`, `python3`, `perl`, `busybox`.
+- **Other roots:** `chroot`, `nsenter` and `unshare`. What follows runs with the files of the
+  new root directory. In a container they can lead to the machine below it, see
+  [containers](#containers).
 
 On `ubuntu-server`, a command that Ubuntu does not install by default gets Ubuntu's `command not found`
 message with an install hint.
@@ -129,6 +141,19 @@ Executing a file depends on its content:
 - Another ELF file fails with `cannot execute binary file: Exec format error`.
 - A text file runs as a shell script. Each of its lines is reported as a
   `command.executed` event tagged `command:script`.
+
+### Containers
+
+A shell in a container of the [Docker](protocols/docker.md) or
+[Kubernetes](protocols/kubernetes.md) honeypot reaches the simulated machine below it the way
+an attacker would on a real one:
+- `chroot` into a directory that the container mounts from its host,
+- `nsenter --target 1 --mount`, if the container is privileged and shares the process
+  namespace of the host,
+- `mount` of the host's disk, which `fdisk -l` shows, if the container is privileged.
+
+Otherwise these commands fail with the errors of a real system. In a shell that is not in a
+container, `mount` always fails and `nsenter --target 1` leads back to the same machine.
 
 ### Limits
 
@@ -158,6 +183,7 @@ Every `command.executed` event is tagged with what the line tried to do:
 | `command:credential-change` | `passwd`, `chpasswd`, `usermod -p` |
 | `command:destruction` | `rm -rf /`, `mkfs`, `dd of=/dev/sda` |
 | `command:evasion` | `history -c`, `unset HISTFILE`, `iptables -F`, removing logs |
+| `command:container-escape` | in a container: `chroot`, `nsenter`, `mount` of a device |
 | `command:unknown` | a command that does not exist |
 | `command:script` | a line of a script the shell ran |
 | `command:upload` | the remote end of `scp` |
