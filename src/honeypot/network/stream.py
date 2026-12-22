@@ -125,6 +125,11 @@ class TLSStream:
     def version(self) -> str | None:
         return self._tls.version()
 
+    @property
+    def at_eof(self) -> bool:
+        """Whether the peer has closed its side."""
+        return self._eof
+
     async def _flush(self) -> None:
         data = self._outgoing.read()
         if data:
@@ -163,6 +168,7 @@ class TLSStream:
                 if not await self._receive() and self._incoming.pending == 0:
                     return b""
             except (ssl.SSLZeroReturnError, ssl.SSLEOFError):
+                self._eof = True
                 return b""
 
     async def write(self, data: bytes) -> None:

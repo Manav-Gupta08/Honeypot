@@ -13,10 +13,10 @@ import binascii
 import hashlib
 import http
 import re
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from email.utils import formatdate
-from typing import Protocol
+from typing import ClassVar, Protocol
 from urllib.parse import unquote, urlsplit
 
 import h11
@@ -41,7 +41,7 @@ from honeypot.deception.web.forms import (
 )
 from honeypot.deception.web.http.profiles import LoginCapture, Profile, Response
 from honeypot.deception.web.http.settings import HTTPSettings
-from honeypot.network.tcp import TCPConnection
+from honeypot.network.stream import ByteStream
 from honeypot.sessions.manager import Session
 from honeypot.telemetry.events import Event, EventType
 
@@ -183,6 +183,45 @@ def wants_keep_alive(request: HTTPRequest) -> bool:
     return "close" not in {token.strip().lower() for token in connection.split(",")}
 
 
+class HTTPStream(ByteStream, Protocol):
+    """A connection that HTTP runs on: a plain one, or TLS over one."""
+
+    @property
+    def at_eof(self) -> bool:
+        """Whether the peer has closed its side."""
+        ...
+
+
+@dataclass(frozen=True)
+class StreamingResponse:
+    """A response whose body is sent piece by piece while it is produced.
+
+    The status and headers go out before the first piece is ready.
+    """
+
+    status: int
+    content_type: str
+    headers: tuple[tuple[str, str], ...]
+    chunks: AsyncIterator[bytes]
+
+
+@dataclass(frozen=True)
+class Takeover:
+    """A response after which the connection no longer carries HTTP.
+
+    ``run`` receives the connection and the bytes the client already sent for the
+    protocol it switches to. The connection is closed when it returns.
+    """
+
+    status: int
+    reason: str
+    headers: tuple[tuple[str, str], ...]
+    run: Callable[[HTTPStream, bytes], Awaitable[None]]
+
+
+Answer = Response | StreamingResponse | Takeover
+
+
 class HTTPLimits(Protocol):
     """Limits on the requests an HTTP server accepts."""
 
@@ -205,10 +244,15 @@ class HTTPLimits(Protocol):
 class HTTPServer:
     """The HTTP/1.1 request loop. Subclasses answer requests in :meth:`handle`."""
 
+    ignored_rules: ClassVar[frozenset[str]] = frozenset()
+    """Web attack rules that describe ordinary requests to this kind of server."""
+    inspects_bodies: ClassVar[bool] = True
+    """Whether web attack rules apply to request bodies."""
+
     def __init__(self, limits: HTTPLimits) -> None:
         self.limits = limits
 
-    async def handle(self, request: HTTPRequest, session: Session) -> Response:
+    async def handle(self, request: HTTPRequest, session: Session) -> Answer:
         """Record and answer one request."""
         raise NotImplementedError
 
@@ -230,7 +274,7 @@ class HTTPServer:
         headers.extend(response.headers)
         return headers
 
-    async def __call__(self, connection: TCPConnection, session: Session) -> None:
+    async def __call__(self, connection: HTTPStream, session: Session) -> None:
         conn = h11.Connection(h11.SERVER, max_incomplete_event_size=self.limits.max_header_bytes)
         raw = _RawCapture()
         handled = 0
@@ -255,16 +299,21 @@ class HTTPServer:
                 and wants_keep_alive(request)
             )
             response = await self.handle(request, session)
-            await self._send(
-                conn, connection, response, head=request.method == "HEAD", keep_alive=keep_alive
-            )
+            if isinstance(response, Takeover):
+                await self._hand_over(conn, connection, response)
+                return
+            head = request.method == "HEAD"
+            if isinstance(response, StreamingResponse):
+                await self._stream(conn, connection, response, head=head, keep_alive=keep_alive)
+            else:
+                await self._send(conn, connection, response, head=head, keep_alive=keep_alive)
             if not keep_alive or conn.our_state is not h11.DONE or conn.their_state is not h11.DONE:
                 return
             conn.start_next_cycle()
             raw.reset()
 
     async def _next_event(
-        self, conn: h11.Connection, connection: TCPConnection, raw: _RawCapture
+        self, conn: h11.Connection, connection: HTTPStream, raw: _RawCapture
     ) -> h11.Event:
         while True:
             event = conn.next_event()
@@ -281,7 +330,7 @@ class HTTPServer:
     async def _read_request(
         self,
         conn: h11.Connection,
-        connection: TCPConnection,
+        connection: HTTPStream,
         event: h11.Request,
         raw: _RawCapture,
     ) -> HTTPRequest:
@@ -371,12 +420,13 @@ class HTTPServer:
             path=request.path,
             query=request.query,
             headers=request.headers,
-            body=request.body,
+            body=request.body if self.inspects_bodies else b"",
             content_type=content_type,
             form_fields=form_fields,
         )
         for finding in detect(view):
-            self.emit_finding(session, finding, received)
+            if finding.rule_id not in self.ignored_rules:
+                self.emit_finding(session, finding, received)
         for enumeration in detect_enumeration(request.path):
             session.emit(
                 EventType.SERVICE_ENUMERATED,
@@ -447,7 +497,7 @@ class HTTPServer:
     async def _send(
         self,
         conn: h11.Connection,
-        connection: TCPConnection,
+        connection: HTTPStream,
         response: Response,
         *,
         head: bool,
@@ -464,10 +514,45 @@ class HTTPServer:
         data += conn.send(h11.EndOfMessage())
         await connection.write(data)
 
+    async def _stream(
+        self,
+        conn: h11.Connection,
+        connection: HTTPStream,
+        response: StreamingResponse,
+        *,
+        head: bool,
+        keep_alive: bool,
+    ) -> None:
+        empty = Response(response.status, response.content_type, response.headers, b"")
+        # Without a length, h11 frames the body in chunks, or ends it by closing the
+        # connection for clients that speak HTTP/1.0.
+        headers = [
+            (name, value)
+            for name, value in self.response_headers(empty, keep_alive=keep_alive)
+            if name.lower() != "content-length"
+        ]
+        reason = http.HTTPStatus(response.status).phrase.encode("ascii")
+        await connection.write(
+            conn.send(h11.Response(status_code=response.status, headers=headers, reason=reason))
+        )
+        if not head:
+            async for chunk in response.chunks:
+                if chunk:
+                    await connection.write(conn.send(h11.Data(data=chunk)))
+        await connection.write(conn.send(h11.EndOfMessage()))
+
+    @staticmethod
+    async def _hand_over(conn: h11.Connection, connection: HTTPStream, response: Takeover) -> None:
+        lines = [f"HTTP/1.1 {response.status} {response.reason}"]
+        lines.extend(f"{name}: {value}" for name, value in response.headers)
+        await connection.write("\r\n".join([*lines, "", ""]).encode("latin-1"))
+        early, _ = conn.trailing_data
+        await response.run(connection, early)
+
     async def _reject(
         self,
         conn: h11.Connection,
-        connection: TCPConnection,
+        connection: HTTPStream,
         session: Session,
         error: h11.RemoteProtocolError,
         raw: _RawCapture,
