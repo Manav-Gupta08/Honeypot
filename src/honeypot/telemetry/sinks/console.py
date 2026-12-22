@@ -63,6 +63,10 @@ def summarize(event: Event) -> str:
                 f"from={data.get('mail_from')!r} to={len(data['recipients'])} recipient(s) "
                 f"subject={data.get('subject')!r} size={data['size']}"
             )
+        case EventType.CANARY_TRIGGERED:
+            text = f"{data['canary']} in {data['field']}"
+            if data.get("issued_to") is not None:
+                text += f", issued to {data['issued_to']}"
         case _:
             text = ""
     return escape_control(truncate(text, _SUMMARY_LIMIT))

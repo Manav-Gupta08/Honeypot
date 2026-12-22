@@ -29,9 +29,9 @@ from pydantic import (
 from honeypot.common.text import truncate
 from honeypot.common.timeutil import utc_now
 
-SCHEMA_VERSION: Final = "1.3"
-SchemaVersion = Literal["1.0", "1.1", "1.2", "1.3"]
-"""Versions this release reads. Versions 1.1 to 1.3 only add optional fields and event
+SCHEMA_VERSION: Final = "1.4"
+SchemaVersion = Literal["1.0", "1.1", "1.2", "1.3", "1.4"]
+"""Versions this release reads. Versions 1.1 to 1.4 only add optional fields and event
 types."""
 MAX_HEADERS = 100
 MAX_RECIPIENTS = 100
@@ -73,6 +73,7 @@ class EventType(StrEnum):
     QUERY_RECEIVED = "query.received"
     DATABASE_QUERY = "database.query"
     EMAIL_RECEIVED = "email.received"
+    CANARY_TRIGGERED = "canary.triggered"
 
 
 class Transport(StrEnum):
@@ -254,6 +255,16 @@ class EmailReceivedData(_Payload):
     urls: Annotated[list[Text], AfterValidator(_cap_urls)] = Field(default_factory=list)
 
 
+class CanaryTriggeredData(_Payload):
+    canary: ShortText
+    kind: ShortText
+    field: ShortText
+    """The field of the related event that holds the token."""
+    issued_by: ShortText | None = None
+    issued_to: ShortText | None = None
+    related_event_id: uuid.UUID
+
+
 PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.CONNECTION_OPENED: ConnectionOpenedData,
     EventType.CONNECTION_CLOSED: ConnectionClosedData,
@@ -272,6 +283,7 @@ PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.QUERY_RECEIVED: QueryReceivedData,
     EventType.DATABASE_QUERY: DatabaseQueryData,
     EventType.EMAIL_RECEIVED: EmailReceivedData,
+    EventType.CANARY_TRIGGERED: CanaryTriggeredData,
 }
 
 

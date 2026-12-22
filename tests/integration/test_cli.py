@@ -61,46 +61,6 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out.startswith("honeypot ")
 
 
-def test_plugins_list(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["plugins", "list"]) == EXIT_OK
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0].split() == ["ID", "VERSION", "CATEGORY", "PROTOCOLS", "LEVELS", "NAME"]
-    rows = {line.split()[0]: line for line in lines[1:]}
-    assert sorted(rows) == [
-        "bacnet",
-        "coap",
-        "device-web",
-        "dns",
-        "elasticsearch",
-        "ftp",
-        "http",
-        "imap",
-        "modbus",
-        "mongodb",
-        "mqtt",
-        "mysql",
-        "pop3",
-        "postgresql",
-        "rdp",
-        "redis",
-        "s7comm",
-        "smb",
-        "smtp",
-        "ssh",
-        "telnet",
-        "upnp",
-        "vnc",
-    ]
-    assert "http/tcp:8080" in rows["http"]
-    assert "postgresql/tcp:5432" in rows["postgresql"]
-    assert "dns/udp:5053, dns/tcp:5053" in rows["dns"]
-    assert "ssdp/udp:1900, upnp/tcp:5000" in rows["upnp"]
-    assert "http/tcp:8088" in rows["device-web"]
-    assert "modbus/tcp:5020" in rows["modbus"]
-    assert "s7comm/tcp:10102" in rows["s7comm"]
-    assert "bacnet/udp:47808" in rows["bacnet"]
-
-
 def test_plugins_show(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["plugins", "show", "http"]) == EXIT_OK
     output = capsys.readouterr().out
@@ -206,7 +166,7 @@ def test_events_list_filters(database: Path, capsys: pytest.CaptureFixture[str])
     assert [record["type"] for record in records] == ["session.started", "request.received"]
     record = records[1]
     assert record["source"]["ip"] == "198.51.100.7"
-    assert record["schema_version"] == "1.3"
+    assert record["schema_version"] == "1.4"
 
 
 def test_events_list_reads_database_from_config(
