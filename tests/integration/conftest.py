@@ -27,6 +27,13 @@ class RunningPlugin:
                 return listener.addresses[0][1]
         raise LookupError(kind)
 
+    def port_of(self, protocol: str) -> int:
+        """The port of a honeypot that serves several protocols over TCP."""
+        for listener in self.plugin.listeners:
+            if listener._service.protocol == protocol:
+                return listener.addresses[0][1]
+        raise LookupError(protocol)
+
     async def flush(self) -> None:
         """Stop the engine so that every event has been delivered to the sink."""
         await self.engine.stop()
