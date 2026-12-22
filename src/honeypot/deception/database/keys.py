@@ -1,4 +1,4 @@
-"""Certificates and keys of the database honeypots.
+"""Certificates and keys that honeypots make for themselves.
 
 They are generated in memory, or kept in a directory so that returning clients see
 the same certificate. Generated certificates imitate the ones the imitated server
@@ -7,6 +7,7 @@ creates for itself, such as MySQL's auto-generated CA and server certificates.
 
 import contextlib
 import datetime
+import ipaddress
 import os
 import ssl
 import tempfile
@@ -33,6 +34,8 @@ class CertificateSpec:
     common_name: str
     issuer_common_name: str | None = None
     """Issue the certificate from a CA with this name, instead of self-signing it."""
+    host_names: tuple[str, ...] = ()
+    """Names and addresses that the certificate is valid for."""
 
 
 def _name(common_name: str) -> x509.Name:
@@ -54,6 +57,7 @@ def _certificate(
     issuer_key: rsa.RSAPrivateKey,
     *,
     ca: bool,
+    host_names: tuple[str, ...] = (),
 ) -> x509.Certificate:
     now = datetime.datetime.now(datetime.UTC)
     builder = (
@@ -66,19 +70,38 @@ def _certificate(
         .not_valid_after(now + datetime.timedelta(days=CERTIFICATE_DAYS))
         .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
     )
+    if host_names:
+        names = [_general_name(name) for name in host_names]
+        builder = builder.add_extension(x509.SubjectAlternativeName(names), critical=False)
     return builder.sign(issuer_key, hashes.SHA256())
+
+
+def _general_name(name: str) -> x509.GeneralName:
+    try:
+        return x509.IPAddress(ipaddress.ip_address(name))
+    except ValueError:
+        return x509.DNSName(name)
 
 
 def generate_certificate(spec: CertificateSpec) -> tuple[bytes, bytes]:
     """Return a new private key and certificate chain, both PEM encoded."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=RSA_KEY_BITS)
     if spec.issuer_common_name is None:
-        certificate = _certificate(spec.common_name, key, spec.common_name, key, ca=False)
+        certificate = _certificate(
+            spec.common_name, key, spec.common_name, key, ca=False, host_names=spec.host_names
+        )
         chain = certificate.public_bytes(serialization.Encoding.PEM)
     else:
         ca_key = rsa.generate_private_key(public_exponent=65537, key_size=RSA_KEY_BITS)
         ca = _certificate(spec.issuer_common_name, ca_key, spec.issuer_common_name, ca_key, ca=True)
-        certificate = _certificate(spec.common_name, key, spec.issuer_common_name, ca_key, ca=False)
+        certificate = _certificate(
+            spec.common_name,
+            key,
+            spec.issuer_common_name,
+            ca_key,
+            ca=False,
+            host_names=spec.host_names,
+        )
         chain = certificate.public_bytes(serialization.Encoding.PEM) + ca.public_bytes(
             serialization.Encoding.PEM
         )
@@ -119,24 +142,32 @@ def _context(key_pem: bytes, chain_pem: bytes) -> ssl.SSLContext:
     return context
 
 
-def server_tls_context(spec: CertificateSpec, directory: Path | None) -> ssl.SSLContext:
-    """A TLS server context with the certificate kept in ``directory``, or a new one."""
+def server_certificate(
+    spec: CertificateSpec, directory: Path | None
+) -> tuple[ssl.SSLContext, bytes]:
+    """A TLS server context and its certificate chain, kept in ``directory`` or new."""
     if directory is None:
-        return _context(*generate_certificate(spec))
+        key_pem, chain_pem = generate_certificate(spec)
+        return _context(key_pem, chain_pem), chain_pem
     key_path = directory / f"{spec.file_prefix}-key.pem"
     chain_path = directory / f"{spec.file_prefix}-cert.pem"
     if key_path.exists() or chain_path.exists():
         try:
             key_pem = key_path.read_bytes()
             chain_pem = chain_path.read_bytes()
-            return _context(key_pem, chain_pem)
+            return _context(key_pem, chain_pem), chain_pem
         except (OSError, ssl.SSLError) as exc:
             raise PluginError(f"cannot load the certificate in {directory}: {exc}") from exc
     key_pem, chain_pem = generate_certificate(spec)
     _directory(directory)
     _write_private(key_path, key_pem)
     _write_private(chain_path, chain_pem)
-    return _context(key_pem, chain_pem)
+    return _context(key_pem, chain_pem), chain_pem
+
+
+def server_tls_context(spec: CertificateSpec, directory: Path | None) -> ssl.SSLContext:
+    """A TLS server context with the certificate kept in ``directory``, or a new one."""
+    return server_certificate(spec, directory)[0]
 
 
 def rsa_key(name: str, directory: Path | None) -> rsa.RSAPrivateKey:
