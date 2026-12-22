@@ -20,6 +20,7 @@ from honeypot.core.health import EngineStatus, PluginStatus, write_status_file
 from honeypot.network.errors import CloseReason
 from honeypot.plugins.base import HealthState, HoneypotPlugin, PluginContext
 from honeypot.plugins.registry import PlannedInstance, PluginRegistry
+from honeypot.sessions.canary import Canary, CanaryRegistry
 from honeypot.sessions.manager import SessionManager
 from honeypot.telemetry.pipeline import EventPipeline
 from honeypot.telemetry.sinks import EventSink, build_sink
@@ -111,7 +112,11 @@ class Engine:
             self._state = "stopped"
             raise
         self._pipeline = pipeline
-        self._sessions = SessionManager(self.config.sensor.id, pipeline.emit)
+        canaries = CanaryRegistry(
+            Canary(name=token.name, kind=token.kind, value=token.value)
+            for token in self.config.canary_tokens
+        )
+        self._sessions = SessionManager(self.config.sensor.id, pipeline.emit, canaries)
         self._runtimes = [PluginRuntime(planned=item) for item in plan]
         for runtime in self._runtimes:
             await self._start_plugin(runtime)

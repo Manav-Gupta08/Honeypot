@@ -4,8 +4,8 @@ A plugin is a :class:`HoneypotPlugin` subclass with a class-level
 :class:`PluginMetadata` declaration. The engine validates the declaration, validates
 the instance settings against ``metadata.settings_model`` and then constructs the
 plugin with a :class:`PluginContext`. The context is the plugin's only access to the
-platform: it can create listeners and sessions but cannot reach the event pipeline,
-storage or other plugins directly.
+platform: it can create listeners and sessions and issue canary tokens, but cannot
+reach the event pipeline, storage or other plugins directly.
 """
 
 import logging
@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from honeypot.config.models import HoneypotInstanceConfig, ListenConfig
 from honeypot.network.tcp import ConnectionHandler, TCPListener
 from honeypot.network.udp import DatagramHandler, UDPListener
+from honeypot.sessions.canary import CanaryRegistry
 from honeypot.sessions.manager import ServiceIdentity, SessionManager
 from honeypot.telemetry.events import Transport
 
@@ -130,6 +131,11 @@ class PluginContext:
     @property
     def instance_name(self) -> str:
         return self.instance.instance_name
+
+    @property
+    def canaries(self) -> CanaryRegistry:
+        """The canary tokens of the platform, to which a honeypot adds the ones it issues."""
+        return self._sessions.canaries
 
     def listen_addresses(self, protocol: ProtocolSpec) -> list[ListenConfig]:
         """Addresses for a protocol: configured entries, or loopback on the default port."""

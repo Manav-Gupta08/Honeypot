@@ -166,6 +166,15 @@ class HoneypotInstanceConfig(StrictModel):
         return self
 
 
+class CanaryTokenConfig(StrictModel):
+    """A made-up value that the operator planted somewhere an attacker may find it."""
+
+    name: str = Field(pattern=IDENTIFIER_PATTERN)
+    value: str = Field(min_length=8, max_length=1024)
+    """Recognised anywhere in what a client sends, in upper or lower case."""
+    kind: Literal["credential", "url", "hostname", "document", "other"] = "credential"
+
+
 class HealthConfig(StrictModel):
     interval_seconds: float = Field(default=30.0, ge=1, le=3600)
     status_file: ResolvedPath | None = None
@@ -177,6 +186,7 @@ class AppConfig(StrictModel):
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
     health: HealthConfig = Field(default_factory=HealthConfig)
+    canary_tokens: tuple[CanaryTokenConfig, ...] = Field(default=(), max_length=256)
     honeypots: tuple[HoneypotInstanceConfig, ...] = ()
 
     _base_dir: Path = PrivateAttr(default_factory=Path.cwd)
@@ -187,6 +197,10 @@ class AppConfig(StrictModel):
         duplicates = sorted({name for name in names if names.count(name) > 1})
         if duplicates:
             raise ValueError(f"duplicate honeypot instance names: {', '.join(duplicates)}")
+        for key in ("name", "value"):
+            values = [getattr(token, key).casefold() for token in self.canary_tokens]
+            if len(values) != len(set(values)):
+                raise ValueError(f"every canary token needs its own {key}")
         context = info.context if isinstance(info.context, dict) else {}
         base_dir = context.get("base_dir")
         if base_dir is not None:
