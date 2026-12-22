@@ -30,7 +30,7 @@ to everything else.
 | No privilege escalation | `no-new-privileges:true` |
 | Read-only root filesystem | `read_only: true`, with `/tmp` as a small tmpfs |
 | Single writable path | the `honeypot-data` volume at `/var/lib/honeypot` |
-| Resource limits | 1 CPU, 512 MiB memory, 128 processes, 4096 open files |
+| Resource limits | 1 CPU, 1 GiB memory, 128 processes, 4096 open files |
 | Bounded container logs | 5 files of 10 MiB |
 | Health check | `honeypot health` against the engine's status file |
 
@@ -70,6 +70,7 @@ or any host directory other than configuration into the container.
 | 502/tcp | Modbus | 5020 |
 | 1883/tcp | MQTT | 1883 |
 | 1900/udp | SSDP (UPnP) | 1900 |
+| 2375/tcp | Docker | 2375 |
 | 3306/tcp | MySQL | 3306 |
 | 3389/tcp | RDP | 3389 |
 | 5000/tcp | UPnP | 5000 |
@@ -77,11 +78,17 @@ or any host directory other than configuration into the container.
 | 5683/udp | CoAP | 5683 |
 | 5900/tcp | VNC | 5900 |
 | 6379/tcp | Redis | 6379 |
+| 6443/tcp | Kubernetes API server | 6443 |
 | 8080/tcp | Device web interface | 8088 |
+| 9000/tcp | S3 | 9000 |
 | 9200/tcp | Elasticsearch | 9200 |
+| 10250/tcp | Kubernetes kubelet | 10250 |
 | 27017/tcp | MongoDB | 27017 |
 | 30000-30009/tcp | FTP passive data | 30000-30009 |
 | 47808/udp | BACnet | 47808 |
+
+The cloud metadata honeypot listens on port 8169 of the container, which is not published.
+See [its deployment](protocols/cloud-metadata.md#deployment) for ways to use it.
 
 Before starting the container:
 - **Move the host's own SSH server** to another port, such as 2200, and restrict it
@@ -90,20 +97,23 @@ Before starting the container:
 - **Free port 53.** On Ubuntu, `systemd-resolved` listens on `127.0.0.53:53`. Either
   disable its stub listener (`DNSStubListener=no` in `/etc/systemd/resolved.conf`)
   or publish DNS on the public address only, for example `"203.0.113.10:53:5053/udp"`.
+- **Check for real Docker and Kubernetes ports.** If the host offers a real engine or cluster
+  on 2375, 6443 or 10250, do not run the decoys there.
 - **Set the FTP passive address.** The container sees its own address, not the
   host's, so set `passive_address` in the FTP settings to the address clients
   connect to. Without it, logins and commands are recorded but transfers fail.
 
 The SSH host keys are written to `/var/lib/honeypot/ssh-keys` in the volume, and
-the TLS certificates of MySQL, PostgreSQL, SMTP, POP3, IMAP and RDP to `/var/lib/honeypot/tls`, so they stay
-the same across restarts and image upgrades. A honeypot whose host key or
+the TLS certificates of MySQL, PostgreSQL, SMTP, POP3, IMAP, RDP and Kubernetes to
+`/var/lib/honeypot/tls`, so they stay the same across restarts and image upgrades. A honeypot whose host key or
 certificate changes at every restart is easy to recognise.
 
 The database honeypots keep their decoy data in memory, with a copy per source
 address. What sources add is bounded by `max_tracked_sources` times
-`storage_quota_bytes`: at most 32 MiB per database honeypot with the defaults, which
-fits the container's memory limit with all five running. Lower `max_tracked_sources`
-or `storage_quota_bytes` on smaller hosts.
+`storage_quota_bytes`: at most 32 MiB per database honeypot with the defaults. The S3,
+Docker and Kubernetes honeypots work the same way, with at most 64 MiB, about 125 MiB and
+about 290 MiB. All of them together fit the container's memory limit. Lower
+`max_tracked_sources` or the quotas on smaller hosts.
 
 The SMB honeypot keeps the files each connection uploads in memory until the
 connection ends. Each connection can add at most `limits.max_bytes_per_session`
@@ -192,7 +202,7 @@ MemoryDenyWriteExecute=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
-MemoryMax=512M
+MemoryMax=1G
 TasksMax=256
 LimitNOFILE=8192
 

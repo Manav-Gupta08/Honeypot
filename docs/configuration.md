@@ -35,7 +35,7 @@ sinks:
 
 These paths are relative to the current directory. `--listen HOST:PORT` sets the
 address when a single plugin is named. For a plugin with two protocols on the same
-transport, such as SMB, it sets the address of the first protocol only.
+transport, such as SMB or Kubernetes, it sets the address of the first protocol only.
 
 ## Top level
 
@@ -46,6 +46,7 @@ transport, such as SMB, it sets the address of the first protocol only.
 | `logging` | mapping | | See [logging](#logging). |
 | `health` | mapping | | See [health](#health). |
 | `telemetry` | mapping | | See [telemetry](#telemetry). |
+| `canary_tokens` | list | `[]` | Made-up values to recognise in what clients send. See [canary_tokens](#canary_tokens). |
 | `honeypots` | list | `[]` | Honeypot instances. See [honeypots](#honeypots). |
 
 ## sensor
@@ -93,6 +94,18 @@ error. Attacker activity is recorded as events (see [telemetry](#telemetry)).
 
 Two file sinks may not share a path.
 
+## canary_tokens
+
+Each entry is a made-up value that you planted where an attacker may find it. When it
+appears in what a client sends to any honeypot, a `canary.triggered` event is recorded. See
+[canary tokens](canary-tokens.md). At most 256 entries are allowed.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `name` | string | required | Names the token in events. Unique, with the same character rules as `sensor.id`. |
+| `value` | string | required | The text to recognise, 8 to 1024 characters, in upper or lower case. Unique. |
+| `kind` | string | `credential` | `credential`, `url`, `hostname`, `document` or `other`. |
+
 ## honeypots
 
 Each entry is one honeypot instance. The same plugin can run several times with
@@ -105,7 +118,7 @@ different names, addresses and settings.
 | `enabled` | boolean | `true` | Disabled instances are validated but not started. |
 | `listen` | list | see below | Addresses to listen on. |
 | `limits` | mapping | see below | Resource limits for this instance. |
-| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. See the settings of [HTTP](protocols/http.md#settings), [SSH](protocols/ssh.md#settings), [Telnet](protocols/telnet.md#settings), [FTP](protocols/ftp.md#settings), [SMTP](protocols/smtp.md#settings), [POP3](protocols/pop3.md#settings), [IMAP](protocols/imap.md#settings), [SMB](protocols/smb.md#settings), [RDP](protocols/rdp.md#settings), [VNC](protocols/vnc.md#settings), [MQTT](protocols/mqtt.md#settings), [CoAP](protocols/coap.md#settings), [UPnP](protocols/upnp.md#settings), [device web interfaces](protocols/device-web.md#settings), [Modbus](protocols/modbus.md#settings), [S7comm](protocols/s7comm.md#settings), [BACnet](protocols/bacnet.md#settings), [DNS](protocols/dns.md#settings), [MySQL](protocols/mysql.md#settings), [PostgreSQL](protocols/postgresql.md#settings), [Redis](protocols/redis.md#settings), [MongoDB](protocols/mongodb.md#settings) and [Elasticsearch](protocols/elasticsearch.md#settings). |
+| `settings` | mapping | `{}` | Plugin-specific settings, validated by the plugin. See the settings of [HTTP](protocols/http.md#settings), [SSH](protocols/ssh.md#settings), [Telnet](protocols/telnet.md#settings), [FTP](protocols/ftp.md#settings), [SMTP](protocols/smtp.md#settings), [POP3](protocols/pop3.md#settings), [IMAP](protocols/imap.md#settings), [SMB](protocols/smb.md#settings), [RDP](protocols/rdp.md#settings), [VNC](protocols/vnc.md#settings), [MQTT](protocols/mqtt.md#settings), [CoAP](protocols/coap.md#settings), [UPnP](protocols/upnp.md#settings), [device web interfaces](protocols/device-web.md#settings), [Modbus](protocols/modbus.md#settings), [S7comm](protocols/s7comm.md#settings), [BACnet](protocols/bacnet.md#settings), [cloud metadata](protocols/cloud-metadata.md#settings), [S3](protocols/s3.md#settings), [Docker](protocols/docker.md#settings), [Kubernetes](protocols/kubernetes.md#settings), [DNS](protocols/dns.md#settings), [MySQL](protocols/mysql.md#settings), [PostgreSQL](protocols/postgresql.md#settings), [Redis](protocols/redis.md#settings), [MongoDB](protocols/mongodb.md#settings) and [Elasticsearch](protocols/elasticsearch.md#settings). |
 
 ### listen
 
@@ -123,7 +136,7 @@ default port for each protocol.
 Two entries of one instance must not have the same host, port and protocol. TLS is
 refused on UDP protocols. No two listeners, in one instance or in different ones, may
 use the same host, port and transport: an entry without `protocol` for a plugin with
-two TCP protocols, such as SMB, would open both on one port and is refused. Port `0`
+two TCP protocols, such as SMB or Kubernetes, would open both on one port and is refused. Port `0`
 is exempt, and addresses are compared as written, so `0.0.0.0` and `127.0.0.1` do
 not clash here but may when the operating system binds them.
 

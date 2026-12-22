@@ -50,7 +50,8 @@ The image:
   PostgreSQL, Redis, Elasticsearch and MongoDB on their standard ports 1883, 3389,
   5900, 3306, 5432, 6379, 9200 and 27017, CoAP on 5683 over UDP,
   UPnP on 1900 over UDP and 5000 over TCP, a router's web interface on 8088,
-  Modbus on 5020, S7comm on 10102 and BACnet on 47808 over UDP,
+  Modbus on 5020, S7comm on 10102, BACnet on 47808 over UDP, cloud metadata on 8169, S3 on
+  9000, Docker on 2375, and Kubernetes on 6443 with its kubelet on 10250,
 - keeps all state in the `/var/lib/honeypot` volume.
 
 To use your own configuration, mount it over `/etc/honeypot/honeypot.yaml`. Any
