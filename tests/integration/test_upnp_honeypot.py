@@ -141,10 +141,9 @@ async def test_answers_stay_within_the_byte_budget(start_plugin: PluginStarter) 
     assert len(answers) == 1
     assert sum(map(len, answers)) <= 3 * len(probe)
     assert b"LOCATION: http://192.168.1.1:80/rootDesc.xml\r\n" in answers[0]
-    # A long request pays for every answer, and a tiny one for none.
+    # A long request pays for every answer.
     padded = search("ssdp:all", f"X-Padding: {'a' * 1000}\r\n")
     assert len(await datagram(upnp, padded)) == 10
-    assert await datagram(upnp, b"M-SEARCH * HTTP/1.1\r\nST: ssdp:all\r\n\r\n") == []
     # Searches for something else get no answer.
     assert await datagram(upnp, search("urn:dial-multiscreen-org:service:dial:1")) == []
     await upnp.flush()
@@ -152,7 +151,15 @@ async def test_answers_stay_within_the_byte_budget(start_plugin: PluginStarter) 
         {tag for tag in event.tags if tag.startswith("ssdp:")}
         for event in upnp.events(EventType.REQUEST_RECEIVED)
     ]
-    assert tags == [{"ssdp:limited"}, set(), {"ssdp:suppressed"}, set()]
+    assert tags == [{"ssdp:limited"}, set(), set()]
+
+
+async def test_a_tiny_search_pays_for_no_answer(start_plugin: PluginStarter) -> None:
+    # On its own, as a client that gets the port of an earlier one also gets its budget.
+    upnp = await start_plugin("upnp")
+    assert await datagram(upnp, b"M-SEARCH * HTTP/1.1\r\nST: ssdp:all\r\n\r\n") == []
+    await upnp.flush()
+    assert "ssdp:suppressed" in upnp.events(EventType.REQUEST_RECEIVED)[0].tags
 
 
 async def test_other_datagrams_get_no_answer(start_plugin: PluginStarter) -> None:
