@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 from pydantic import Field, ValidationError, field_validator, model_validator
@@ -201,6 +201,7 @@ class SystemProfile:
         now: float | None = None,
     ) -> None:
         self.definition = definition
+        self._files = files
         self.name = definition.name
         now = time.time() if now is None else now
         self.loaded_at = now
@@ -213,6 +214,11 @@ class SystemProfile:
         self.binary = _elf_header(definition.kernel.machine)
         """Content of every installed command, so the shell can recognise them."""
         self.filesystem = VirtualFilesystem(self._build_tree(files))
+
+    def derive(self, **changes: Any) -> "SystemProfile":
+        """The same system with other values in its definition, such as its host name."""
+        definition = self.definition.model_copy(update=changes)
+        return SystemProfile(definition, self._files, now=self.loaded_at)
 
     @property
     def hostname(self) -> str:

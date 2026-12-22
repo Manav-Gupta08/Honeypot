@@ -109,6 +109,42 @@ def directory(name: str, mode: int = 0o755, *, uid: int = 0, gid: int = 0) -> No
     return Node(name=name, kind="dir", mode=mode, uid=uid, gid=gid)
 
 
+def holds(node: Node, other: Node) -> bool:
+    """Whether the directory ``other`` is ``node`` or lies below it.
+
+    Mounted directories share their content, not the node, so content is compared.
+    """
+    todo = [node]
+    while todo:
+        item = todo.pop()
+        if item.is_dir:
+            if item.children is other.children:
+                return True
+            todo.extend(item.children.values())
+    return False
+
+
+@dataclass
+class SharedQuota:
+    """What several filesystems may take up together."""
+
+    max_bytes: int
+    max_new_nodes: int
+    bytes_written: int = 0
+    nodes_created: int = 0
+
+    def charge(self, nodes: int, data: int) -> bool:
+        """Reserve room; return ``False`` if there is too little."""
+        if (
+            self.nodes_created + nodes > self.max_new_nodes
+            or self.bytes_written + data > self.max_bytes
+        ):
+            return False
+        self.nodes_created += nodes
+        self.bytes_written += data
+        return True
+
+
 class VirtualFilesystem:
     """A tree of nodes with POSIX-like path semantics.
 
@@ -123,6 +159,7 @@ class VirtualFilesystem:
         uid: int = 0,
         max_bytes: int = 8 * 1024 * 1024,
         max_new_nodes: int = 2000,
+        shared: SharedQuota | None = None,
     ) -> None:
         if not root.is_dir:
             raise ValueError("the root node must be a directory")
@@ -130,6 +167,8 @@ class VirtualFilesystem:
         self.uid = uid
         self.max_bytes = max_bytes
         self.max_new_nodes = max_new_nodes
+        self.shared = shared
+        """A quota that this filesystem has in common with others, besides its own."""
         self.bytes_written = 0
         self.nodes_created = 0
 
@@ -241,6 +280,8 @@ class VirtualFilesystem:
         if self.nodes_created + nodes > self.max_new_nodes:
             raise FilesystemError("ENOSPC", path)
         if self.bytes_written + data > self.max_bytes:
+            raise FilesystemError("ENOSPC", path)
+        if self.shared is not None and not self.shared.charge(nodes, data):
             raise FilesystemError("ENOSPC", path)
         self.nodes_created += nodes
         self.bytes_written += data
@@ -365,6 +406,44 @@ class VirtualFilesystem:
             name=name, kind="char", mode=mode, uid=self.uid, gid=gid, device=device
         )
 
+    def mount(self, source: Node, path: str, cwd: str = "/") -> None:
+        """Show ``source``, a node of another tree, at ``path``, replacing what is there.
+
+        Both trees share the content from then on, as with a bind mount.
+        """
+        parent, name = self._parent(path, cwd)
+        if holds(source, parent):
+            raise FilesystemError("EBUSY", path)
+        parent.children[name] = Node(
+            name=name,
+            kind=source.kind,
+            mode=source.mode,
+            uid=source.uid,
+            gid=source.gid,
+            mtime=source.mtime,
+            data=source.data,
+            reported_size=source.reported_size,
+            target=source.target,
+            device=source.device,
+            children=source.children,
+        )
+
+    def rooted(self, path: str, cwd: str = "/") -> "VirtualFilesystem":
+        """The filesystem as seen with the directory ``path`` as its root.
+
+        It shares the content with this one and may write what is left of the quotas.
+        """
+        node = self.lookup(path, cwd)
+        if not node.is_dir:
+            raise FilesystemError("ENOTDIR", path)
+        return VirtualFilesystem(
+            node,
+            uid=self.uid,
+            max_bytes=max(0, self.max_bytes - self.bytes_written),
+            max_new_nodes=max(0, self.max_new_nodes - self.nodes_created),
+            shared=self.shared,
+        )
+
     def remove(self, path: str, cwd: str = "/", *, recursive: bool = False) -> None:
         parent, name = self._parent(path, cwd)
         node = parent.children.get(name)
@@ -404,6 +483,9 @@ class VirtualFilesystem:
             )
             into = self.realpath(posixpath.dirname(self.absolute(destination, cwd)))
             if into == moved or into.startswith(moved.rstrip("/") + "/"):
+                raise FilesystemError("EINVAL", destination)
+            # With mounts, a directory can lead into itself under another path.
+            if holds(node, target_parent):
                 raise FilesystemError("EINVAL", destination)
         self._check(source_parent, 0o3, source)
         self._check(target_parent, 0o3, destination)
