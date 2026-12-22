@@ -50,7 +50,8 @@ complexity, failure modes and debugging cost before there is a need for them.
           | validation, order   |   |  PostgreSQL, Redis, MongoDB,         |
           +---------------------+   |  Elasticsearch, MQTT, CoAP, UPnP,    |
                                     |  device web interfaces, Modbus,      |
-                                    |  S7comm, BACnet                      |
+                                    |  S7comm, BACnet, cloud metadata, S3, |
+                                    |  Docker, Kubernetes                  |
                                     |  built on NetworkHoneypot            |
                                     +--------+-----------------------------+
                                              | PluginContext (restricted)
@@ -63,7 +64,8 @@ complexity, failure modes and debugging cost before there is a need for them.
                                             |
                      +----------------------v-----------------------+
                      |  Session manager (sessions/)                 |
-                     |  session ids, envelope fields, lifecycle     |
+                     |  session ids, envelope fields, lifecycle,    |
+                     |  canary tokens                               |
                      +----------------------+-----------------------+
                                             | Event (validated)
                      +----------------------v-----------------------+
@@ -85,7 +87,7 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.config` | Configuration models and the YAML loader |
 | `honeypot.telemetry` | Event schema, enrichment, pipeline and sinks |
 | `honeypot.storage` | SQLite schema, migrations, writer and read-only reader |
-| `honeypot.sessions` | Session lifecycle and event emission |
+| `honeypot.sessions` | Session lifecycle, event emission and the registry of canary tokens |
 | `honeypot.network` | TCP and UDP listeners, admission control, TLS, framed reading and TLS started mid-connection, and the bridge that runs asyncio protocol libraries over a listener's connections |
 | `honeypot.plugins` | Plugin contract, `NetworkHoneypot` base class, registry |
 | `honeypot.core` | Engine, health reporting, logging setup |
@@ -100,6 +102,7 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.deception.windows` | The names, version and clock of the imitated Windows host, shared by the SMB and RDP honeypots |
 | `honeypot.deception.iot` | The MQTT, CoAP and UPnP honeypots, each with its codec, detection rules and server, the payload handling they share, and the device web interface honeypot |
 | `honeypot.deception.ics` | The Modbus, S7comm and BACnet honeypots, each with its codec and device, and the device profiles and simulated process they share |
+| `honeypot.deception.cloud` | The cloud metadata, S3, Docker and Kubernetes honeypots, the made-up credentials and the containers they share |
 | `honeypot.deception.infrastructure` | The DNS honeypot: message codec, zones and server |
 | `honeypot.deception.database` | The database honeypots: per-source state and quotas, an SQL lexer, parser and engine shared by MySQL and PostgreSQL, each protocol's codec and commands, SCRAM and generated TLS certificates |
 | `honeypot.cli` | Command-line interface |
@@ -170,7 +173,8 @@ The registry validates the declaration before any code runs. Plugins are discove
 through Python entry points, so third parties can ship plugins as ordinary packages.
 
 **D3. Restricted plugin context.** A plugin receives a `PluginContext` rather than
-the engine. It can create listeners and sessions for its own instance but cannot
+the engine. It can create listeners and sessions for its own instance and issue canary
+tokens, but cannot
 reach the pipeline, storage or other plugins. This keeps the API small and keeps
 future process isolation possible.
 
@@ -345,13 +349,32 @@ source address, and the process it sees reacts to them.
 they used, and others see no change. The process has no inertia or alarms, which someone who
 knows the plant would notice.
 
+**D27. Canary tokens recognised in the session layer.** A stolen credential is worth
+following only if its use is noticed wherever it happens. Every event passes through
+`Session.emit`, so that is where tokens are looked for, and no plugin has to know about
+them. Issued tokens are found by looking up the words of an event, whose cost does not grow
+with their number. Planted tokens may be any text and are searched for one by one, so their
+number is limited.
+*Consequence:* a token is found only where an event shows it: not in the content of files,
+which events describe by hash, nor in text beyond the limits of an event. Issued tokens are
+remembered by one sensor until it stops.
+
+**D28. Containers as simulated systems on a simulated host.** Attackers use an open Docker
+or Kubernetes API to run commands and then to take over the machine below. Running real
+containers would need the engine that must never be within reach of the honeypot. A
+container is therefore a simulated system of its own, and what it mounts from its host
+belongs to a second one, on which an escape lands. Both honeypots share this, and the rules
+that recognise escapes and miners.
+*Consequence:* images are only names. The program of an unknown image is assumed to run and
+prints nothing, and what attackers download never arrives.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
 |---|---|---|
 | 1 | Protocol-level responses (banners, static pages) | Implemented (HTTP `nginx-default` and `router`) |
-| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop, the MQTT broker, the CoAP device, the UPnP router, device web interfaces, the Modbus, S7comm and BACnet devices) |
-| 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP, commands injected into device web interfaces) |
+| 2 | Simulated application state and logic | Implemented (HTTP application profiles, DNS, the database honeypots, credential capture on SSH, Telnet and FTP, mail: SMTP, POP3 and IMAP, SMB file shares, RDP and VNC login capture, the VNC desktop, the MQTT broker, the CoAP device, the UPnP router, device web interfaces, the Modbus, S7comm and BACnet devices, cloud metadata, S3) |
+| 3 | Simulated operating system, filesystem and shell | Implemented (SSH, Telnet, FTP, commands injected into device web interfaces, containers of Docker and Kubernetes) |
 | 4 | Disposable, isolated real environment | Planned |
 
 Plugins declare the levels they support, and each running instance reports the one
@@ -367,14 +390,16 @@ intelligence layer:
   and audit logging; plugin and deployment management. *Planned.*
 - **Deception plane:**
   - protocol honeypots (SSH, Telnet, FTP, DNS, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT,
-    CoAP, UPnP, device web interfaces, Modbus, S7comm, BACnet and more),
+    CoAP, UPnP, device web interfaces, Modbus, S7comm, BACnet, Docker, Kubernetes and
+    more),
   - database, IoT, industrial control system and cloud decoys,
   - malware collection,
   - client honeypots.
 
   *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
-  device web interfaces, Modbus, S7comm, BACnet and the MySQL, PostgreSQL, Redis, MongoDB
-  and Elasticsearch decoys implemented; the rest planned.*
+  device web interfaces, Modbus, S7comm, BACnet, cloud metadata, S3, Docker, Kubernetes and
+  the MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented; the rest
+  planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*
 - **Intelligence:**
@@ -394,8 +419,8 @@ intelligence layer:
   not from each other's memory. Process-per-plugin isolation is planned.
 - Only HTTP/1.1 is served. HTTP/2 and HTTP/3 clients fall back to HTTP/1.1 or fail.
 - The simulated shell does not evaluate `if`, `while`, `until` or `case`: their
-  bodies run once. Changes to the simulated system last only as long as the
-  connection.
+  bodies run once. On SSH, Telnet and FTP, changes to the simulated system last only as
+  long as the connection.
 - Detection is signature-based and works on single requests. Correlation across
   requests and protocols is not implemented yet.
 - The SQL engine has no recursive common table expressions, window functions,

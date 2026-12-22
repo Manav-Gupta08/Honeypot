@@ -63,6 +63,11 @@ Pure logic, without sockets:
 - the industrial process and the validation of device profiles, the Modbus, S7comm and
   BACnet codecs with malformed messages, and each device's functions, error codes,
   passwords and detections,
+- canary tokens: planted and issued ones, how they are found and how reports are bounded,
+- containers: the rules that judge them, the ways out to the simulated host, quotas and
+  tar archives,
+- the formats of Kubernetes: JSON, YAML and protocol buffers with malformed messages,
+  patches, selectors, tables and WebSocket frames,
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
@@ -135,6 +140,16 @@ Real sockets on loopback:
 - **BACnet honeypot** with the bacpypes3 client and raw datagrams: discovery, reading,
   writes with priorities, the amplification guard, passwords, silencing the device, routed
   and forwarded messages, broadcast management and malformed ones.
+- **Cloud metadata honeypot** with HTTP requests: the three providers, session tokens,
+  required headers, and stolen keys recognised on other honeypots.
+- **S3 honeypot** with boto3 and raw requests: signatures in headers and addresses, keys
+  that other honeypots issued, public and private buckets, listing in pages, ranges,
+  copies, quotas and detections.
+- **Docker honeypot** with the Python client of Docker and raw requests: containers, `exec`
+  and `attach`, pulls, builds, file transfer, escapes to the host and limits.
+- **Kubernetes honeypot** with the Python client of Kubernetes and raw requests: reading,
+  creating, patching, watching and deleting, workloads, logs, `exec` over WebSockets,
+  tokens, access without anonymous rights, the kubelet, TLS and limits.
 - **DNS honeypot** over UDP and TCP: answers, CNAME chains, negative answers,
   wildcards, EDNS, truncation, the amplification guard, zone transfers and malformed
   queries.
@@ -156,9 +171,9 @@ Real sockets on loopback:
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
   commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP, VNC,
-  MQTT, CoAP, UPnP, device web interface, Modbus, S7comm and BACnet sessions that ask for
-  forwarding, active mode, recursion, mail relaying, proxying, callbacks, shares, servers or
-  devices elsewhere, or that type, paste or publish commands that fetch URLs.
+  MQTT, CoAP, UPnP, device web interface, Modbus, S7comm, BACnet and cloud sessions that ask
+  for forwarding, active mode, recursion, mail relaying, proxying, callbacks, shares, servers,
+  devices or images elsewhere, or that type, paste or publish commands that fetch URLs.
 
 ### End-to-end tests (`tests/end_to_end`)
 

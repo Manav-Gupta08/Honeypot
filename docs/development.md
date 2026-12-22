@@ -18,8 +18,7 @@ $ uv sync
 development tools: pytest, pytest-asyncio, trustme, ruff, mypy and type stubs, and
 the client libraries the integration tests drive the honeypots with: PyMySQL,
 psycopg, redis-py, PyMongo, smbprotocol, paho-mqtt, aiocoap, pymodbus,
-python-snap7 and bacpypes3. If you
-need a specific interpreter, uv can install it: `uv sync --python 3.11`.
+python-snap7, bacpypes3, boto3 and the Python clients of Docker and Kubernetes. If you need a specific interpreter, uv can install it: `uv sync --python 3.11`.
 
 ## Everyday commands
 
@@ -44,7 +43,7 @@ src/honeypot/
   config/          configuration models and loader
   telemetry/       event schema, pipeline, enrichers, sinks
   storage/         SQLite schema and access
-  sessions/        session manager
+  sessions/        session manager, canary tokens
   network/         TCP/UDP listeners, limits, TLS, framed streams
   plugins/         plugin contract, NetworkHoneypot, registry
   core/            engine, health, logging setup
@@ -70,6 +69,9 @@ src/honeypot/
   deception/ics/   device profiles and the simulated process
     modbus/, s7comm/, bacnet/
                    industrial honeypots: codec, settings and the device
+  deception/cloud/ made-up credentials and simulated containers
+    metadata/, s3/, docker/, kubernetes/
+                   cloud honeypots
   deception/infrastructure/
                    DNS honeypot
   deception/database/
@@ -98,7 +100,7 @@ Runtime dependencies are deliberately few:
 | PyYAML | Configuration and profile files (safe loader only) |
 | h11 | Strict HTTP/1.1 parsing without I/O, so the honeypot controls every response byte |
 | asyncssh | The SSH protocol: key exchange, encryption and authentication. |
-| cryptography | TLS certificates generated for the MySQL and PostgreSQL honeypots. asyncssh depends on it as well. |
+| cryptography | TLS certificates that honeypots generate for themselves. asyncssh depends on it as well. |
 
 Everything else comes from the standard library: asyncio, ssl, sqlite3,
 xml.etree.ElementTree (after DOCTYPE and entity declarations are rejected), and

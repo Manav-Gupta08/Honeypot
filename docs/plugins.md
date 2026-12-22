@@ -181,6 +181,7 @@ the plugin. The validated model instance is available as `self.context.settings`
 | `context.instance_name` | Name of this instance |
 | `context.instance` | The full instance configuration (listen entries, limits) |
 | `context.sensor_id` | The sensor id |
+| `context.canaries` | The registry of [canary tokens](canary-tokens.md). `issue(Canary(...))` registers a made-up credential before the plugin hands it out, and `issued(value)` finds one that any plugin issued. |
 | `context.logger` | Logger named `honeypot.plugin.<instance>` |
 | `context.listen_addresses(protocol)` | Configured addresses for a protocol, or loopback on the default port |
 | `context.tcp_listener(...)`, `context.udp_listener(...)` | Create listeners with the instance's limits. `NetworkHoneypot` calls these for you. |
@@ -217,6 +218,9 @@ Prefer the most specific type:
 | `exploit.attempt` | Matched attack signatures, with evidence |
 | `service.enumerated` | Reconnaissance |
 
+`canary.triggered` is emitted by the session when an event contains a canary token. Do not
+emit it yourself.
+
 The session and listener emit the session and connection lifecycle events. Do not
 emit them yourself.
 
@@ -228,9 +232,10 @@ Plugins in this repository share helpers that third-party plugins may use as wel
 |---|---|
 | `honeypot.deception.auth` | `CredentialRule` and `is_allowed` for login policies, and `record_login`, which emits `authentication.attempt` and, for an accepted login, `authentication.success`. |
 | `honeypot.network.stream` | `StreamBuffer`, which reads framed messages from a connection, and `TLSStream`, which starts TLS on a connection that is already open, as PostgreSQL's `SSLRequest` and MySQL's `SSL` capability do. Limits and timeouts keep applying to the raw connection. |
-| `honeypot.deception.web.http.server` | `HTTPServer`, the request loop of the HTTP honeypot. A subclass answers parsed requests in `handle()`; parsing, limits, keep-alive and `request.received` events are done for it. `parse_form` and `parse_basic_credentials` read forms and logins, and `record_uploads` records files. The Elasticsearch and device web interface honeypots and the HTTP side of the UPnP honeypot are built on it. |
+| `honeypot.deception.web.http.server` | `HTTPServer`, the request loop of the HTTP honeypot. A subclass answers parsed requests in `handle()`; parsing, limits, keep-alive and `request.received` events are done for it. `parse_form` and `parse_basic_credentials` read forms and logins, and `record_uploads` records files. `handle()` may also return a `StreamingResponse`, or a `Takeover` that turns the connection into something else. The Elasticsearch, device web interface and cloud honeypots and the HTTP side of the UPnP honeypot are built on it. |
 | `honeypot.deception.database.common` | For decoys that keep data: `SourceStates`, which keeps per-source state for a bounded number of sources, `Quota`, which bounds what one source may add, `record_query` and `record_client`, and `candidate_passwords` and `login_allowed` for protocols that hash passwords on the client. |
-| `honeypot.deception.database.keys` | `server_tls_context`, which generates a certificate, or loads one kept in a directory, for a TLS server context. |
+| `honeypot.deception.database.keys` | `server_tls_context`, which generates a certificate, or loads one kept in a directory, for a TLS server context, and `server_certificate`, which also returns the certificate chain. |
+| `honeypot.deception.cloud` | For cloud decoys: `common` makes up access keys and tokens and issues them as canary tokens, with `DecoySecrets` to fill the placeholders of decoy data, and `containers` has simulated containers on a simulated host and the rules that judge them. |
 | `honeypot.deception.ntlm` | The server side of an NTLM login, as used by the SMB and RDP honeypots: `unwrap` finds the NTLM message in a raw or SPNEGO token, `build_challenge` answers a `NEGOTIATE`, and `parse_authenticate` reads the answer, which can be checked against a password and written in hashcat's format. `spnego_response` wraps a reply in SPNEGO. |
 | `honeypot.deception.iot.common` | For IoT decoys: `payload_text`, which shows a payload as text or hex, and `downloads_file`, which recognises commands that download a file. |
 | `honeypot.deception.ics` | For industrial decoys: `profile` loads device profiles, `process` computes the values and maps them to the memory of a controller for one source address, and `common` has `DeviceSettings`, the settings that choose a profile, and functions that record requests and findings. |
