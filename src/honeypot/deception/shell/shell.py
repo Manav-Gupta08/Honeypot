@@ -146,6 +146,18 @@ class Invocation:
 CommandFunction = Callable[[Invocation], int]
 
 
+@dataclass(frozen=True)
+class ContainerHost:
+    """The simulated machine that runs a simulated container."""
+
+    profile: SystemProfile
+    filesystem: VirtualFilesystem
+    reachable: bool
+    """Whether the container is privileged enough to use the disks of the host."""
+    shows_processes: bool = False
+    """Whether process 1 is the one of the host and not that of the container."""
+
+
 def encode(text: str) -> bytes:
     return text.encode("utf-8", "surrogateescape")
 
@@ -169,11 +181,14 @@ class Shell:
         max_bytes: int = 8 * 1024 * 1024,
         max_files: int = 2000,
         filesystem: VirtualFilesystem | None = None,
+        host: ContainerHost | None = None,
         now: Callable[[], float] = time.time,
     ) -> None:
         from honeypot.deception.shell.commands import COMMANDS, MISSING_COMMANDS
 
         self.profile = profile
+        self.host = host
+        """The machine around this one, for the shell of a container."""
         self.interactive = interactive
         self.client_address = client_address
         self.tty = "pts/0" if interactive else ""
@@ -773,6 +788,28 @@ class Shell:
         finally:
             self.tags = saved
         return status
+
+    # Other roots
+
+    def switch_root(self, filesystem: VirtualFilesystem, cwd: str = "/") -> None:
+        """Run what follows with another root directory, as ``chroot`` and ``nsenter`` do."""
+        host = self.host
+        if host is not None and filesystem.root.children is host.filesystem.root.children:
+            self.profile = host.profile
+            self.ash = host.profile.definition.busybox is not None
+        self.fs = filesystem
+        self.cwd = cwd
+
+    def run_in_root(self, filesystem: VirtualFilesystem, invocation: Invocation) -> int:
+        """Run a command with another root directory and return to the old one."""
+        profile, ash, fs, cwd = self.profile, self.ash, self.fs, self.cwd
+        self.switch_root(filesystem)
+        try:
+            return self.dispatch(invocation)
+        finally:
+            fs.bytes_written += filesystem.bytes_written
+            fs.nodes_created += filesystem.nodes_created
+            self.profile, self.ash, self.fs, self.cwd = profile, ash, fs, cwd
 
     def which(self, name: str) -> str | None:
         for folder in self.variables.get("PATH", DEFAULT_PATH).split(":"):

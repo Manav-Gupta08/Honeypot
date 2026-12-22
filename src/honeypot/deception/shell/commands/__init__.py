@@ -3,7 +3,7 @@
 Importing this package registers every command module.
 """
 
-from honeypot.deception.shell.commands import builtins, files, network, system, text
+from honeypot.deception.shell.commands import builtins, containers, files, network, system, text
 from honeypot.deception.shell.commands.base import COMMANDS, MISSING_COMMANDS, CommandSpec
 
 __all__ = [
@@ -11,6 +11,7 @@ __all__ = [
     "MISSING_COMMANDS",
     "CommandSpec",
     "builtins",
+    "containers",
     "files",
     "network",
     "system",

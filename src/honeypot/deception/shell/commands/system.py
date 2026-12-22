@@ -725,12 +725,39 @@ def ss(invocation: Invocation) -> int:
     return 0
 
 
+def _mount_device(invocation: Invocation, operands: list[str]) -> int:
+    """Mount something. Only a privileged container can, and gets the disk of its host."""
+    shell = invocation.shell
+    host = shell.host
+    if not shell.is_root:
+        return invocation.fail("only root can do that", 1)
+    target = operands[-1]
+    if host is None or not shell.fs.is_dir(target, shell.cwd):
+        return invocation.fail(f"{target}: mount point does not exist.", 32)
+    invocation.tag("command:container-escape")
+    if not host.reachable:
+        if shell.ash:
+            return invocation.fail("permission denied (are you root?)", 1)
+        return invocation.fail(f"{target}: permission denied.", 32)
+    device = host.profile.definition.storage.device
+    if operands[0] != device:
+        if operands[0].startswith("/dev/"):
+            return invocation.fail(
+                f"mounting {operands[0]} on {target} failed: No such file or directory", 255
+            )
+        return 0
+    try:
+        shell.fs.mount(host.filesystem.root, target, shell.cwd)
+    except FilesystemError as error:
+        return invocation.fail(f"mounting {device} on {target} failed: {error.message}", 255)
+    return 0
+
+
 @command("mount")
 def mount(invocation: Invocation) -> int:
-    if len(invocation.args) > 1 and not invocation.args[1].startswith("-"):
-        if not invocation.shell.is_root:
-            return invocation.fail("only root can do that", 1)
-        return invocation.fail(f"{invocation.args[-1]}: mount point does not exist.", 32)
+    _, operands = split_options(invocation.args[1:], "toLU", long_with_value=("types", "options"))
+    if operands:
+        return _mount_device(invocation, operands)
     if invocation.shell.ash:
         for source, directory, kind, flags, *_ in _mounts(invocation.shell):
             invocation.out(f"{source} on {directory} type {kind} ({flags})\n")
@@ -1293,7 +1320,7 @@ def ufw(invocation: Invocation) -> int:
 # Interpreters
 
 
-@command("sh", "bash", "dash", "rbash")
+@command("sh", "bash", "dash", "rbash", "ash")
 def sh(invocation: Invocation) -> int:
     shell = invocation.shell
     options, operands = split_options(invocation.args[1:], "co")

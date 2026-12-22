@@ -265,6 +265,7 @@ commands:
     - nl
     - nohup
     - nproc
+    - nsenter
     - nslookup
     - openssl
     - passwd
@@ -314,6 +315,7 @@ commands:
     - tty
     - uname
     - uniq
+    - unshare
     - uptime
     - users
     - vi
@@ -336,6 +338,7 @@ commands:
     - chroot
     - cron
     - deluser
+    - fdisk
     - gpasswd
     - groupadd
     - halt

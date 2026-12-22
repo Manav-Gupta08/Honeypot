@@ -229,8 +229,25 @@ _PERSISTENCE = frozenset(
 )
 _CREDENTIALS = frozenset({"passwd", "chpasswd"})
 _EXECUTION = frozenset(
-    {"sh", "bash", "dash", "source", ".", "nohup", "python3", "python3.8", "perl", "eval", "exec"}
+    {
+        "sh",
+        "bash",
+        "dash",
+        "ash",
+        "source",
+        ".",
+        "nohup",
+        "python3",
+        "python3.8",
+        "perl",
+        "eval",
+        "exec",
+    }
 )
+_WRAPPERS = frozenset(
+    {"busybox", "sudo", "nohup", "timeout", "command", "exec", "chroot", "nsenter", "unshare"}
+)
+_ESCAPES = frozenset({"chroot", "nsenter"})
 _DESTRUCTIVE_TARGETS = frozenset(
     {"/", "/*", "/bin", "/boot", "/etc", "/home", "/lib", "/root", "/usr", "/var", "/sbin"}
 )
@@ -254,10 +271,12 @@ def classify(invocation: Invocation) -> None:
     name = posixpath.basename(args[0])
     rest = args[1:]
     tags: set[str] = set()
-    if name in ("busybox", "sudo", "nohup", "timeout", "command", "exec") and rest:
+    if name in _WRAPPERS and rest:
         # The wrapped command is classified when it runs.
         if name == "nohup":
             tags.add("command:execution")
+        if name in _ESCAPES and invocation.shell.host is not None:
+            tags.add("command:container-escape")
         invocation.tag(*tags)
         return
     if name in _RECON:
