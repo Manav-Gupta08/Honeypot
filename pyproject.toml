@@ -31,6 +31,9 @@ honeypot = "honeypot.cli:main"
 dev = [
     "aiocoap>=0.4.12",
     "bacpypes3>=0.0.98",
+    "boto3>=1.35",
+    "docker>=7.1",
+    "kubernetes>=31",
     "mypy>=1.11",
     "paho-mqtt>=2.1",
     "psycopg[binary]>=3.2",
@@ -120,6 +123,21 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # bacpypes3, used only by the tests, ships without type information.
 module = ["bacpypes3", "bacpypes3.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# boto3 and botocore, used only by the tests, ship without type information.
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# docker, used only by the tests, ships without type information.
+module = ["docker", "docker.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# kubernetes, used only by the tests, ships without type information.
+module = ["kubernetes", "kubernetes.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
