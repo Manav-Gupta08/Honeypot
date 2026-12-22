@@ -13,15 +13,14 @@ from honeypot.deception.remote.telnet.terminal import (
     DONT,
     IAC,
     IP,
-    MAX_LINE_BYTES,
     MAX_SUBNEGOTIATION_BYTES,
     SB,
     SE,
     WILL,
     WONT,
-    LineEnd,
     TelnetTerminal,
 )
+from honeypot.deception.remote.terminal import MAX_LINE_BYTES, LineEnd
 from honeypot.network.bridge import run_protocol
 from honeypot.network.tcp import TCPConnection
 from honeypot.plugins.base import InteractionLevel

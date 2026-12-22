@@ -6,7 +6,7 @@ from pydantic import Field, model_validator
 
 from honeypot.config.models import ResolvedPath, StrictModel
 from honeypot.deception.auth import DEFAULT_CREDENTIALS, CredentialRule, accepts_logins
-from honeypot.deception.shell import CommandRecord, Shell
+from honeypot.deception.shell import CommandRecord, ContainerHost, Shell
 from honeypot.deception.system import (
     SystemProfile,
     SystemProfileError,
@@ -75,6 +75,7 @@ def open_shell(
     interactive: bool,
     environment: dict[str, str] | None = None,
     filesystem: VirtualFilesystem | None = None,
+    host: ContainerHost | None = None,
 ) -> Shell:
     """Create a shell whose commands are reported as events of ``session``."""
 
@@ -99,6 +100,7 @@ def open_shell(
         max_bytes=settings.filesystem_quota_bytes,
         max_files=settings.max_new_files,
         filesystem=filesystem,
+        host=host,
     )
 
 
