@@ -15,11 +15,21 @@ from datetime import datetime
 from typing import Any
 
 from honeypot.common.timeutil import utc_now
-from honeypot.telemetry.events import Endpoint, Event, EventType, Transport
+from honeypot.sessions.canary import CanaryRegistry
+from honeypot.telemetry.events import (
+    CanaryTriggeredData,
+    Endpoint,
+    Event,
+    EventType,
+    Transport,
+)
 
 logger = logging.getLogger(__name__)
 
 Publisher = Callable[[Event], object]
+
+MAX_CANARIES_PER_SESSION = 64
+"""Different canary tokens reported for one session."""
 
 
 @dataclass(frozen=True)
@@ -55,6 +65,7 @@ class Session:
         self._started = time.monotonic()
         self._last_activity = self._started
         self._closed = False
+        self._canaries: set[str] = set()
 
     @property
     def closed(self) -> bool:
@@ -95,10 +106,38 @@ class Session:
             data=dict(data or {}),
             tags=tuple(tags),
         )
+        self._publish(event)
+        self._report_canaries(event)
+        return event
+
+    def _publish(self, event: Event) -> None:
         self.event_count += 1
         self.touch()
         self._manager.publish(event)
-        return event
+
+    def _report_canaries(self, event: Event) -> None:
+        """Emit ``canary.triggered`` for the canary tokens that an event shows in use."""
+        for field, canary in self._manager.canaries.find(event.data):
+            if canary.value in self._canaries or len(self._canaries) >= MAX_CANARIES_PER_SESSION:
+                continue
+            self._canaries.add(canary.value)
+            self._publish(
+                event.model_copy(
+                    update={
+                        "event_id": uuid.uuid4(),
+                        "type": EventType.CANARY_TRIGGERED,
+                        "data": CanaryTriggeredData(
+                            canary=canary.name,
+                            kind=canary.kind,
+                            field=field,
+                            issued_by=canary.issued_by,
+                            issued_to=canary.issued_to,
+                            related_event_id=event.event_id,
+                        ).model_dump(mode="json"),
+                        "tags": (),
+                    }
+                )
+            )
 
     def close(self, reason: str) -> None:
         """End the session, emitting ``session.ended``. Further calls do nothing."""
@@ -117,8 +156,11 @@ class Session:
 
 
 class SessionManager:
-    def __init__(self, sensor_id: str, publish: Publisher) -> None:
+    def __init__(
+        self, sensor_id: str, publish: Publisher, canaries: CanaryRegistry | None = None
+    ) -> None:
         self.sensor_id = sensor_id
+        self.canaries = canaries if canaries is not None else CanaryRegistry()
         self._publish = publish
         self._sessions: dict[uuid.UUID, Session] = {}
         self.opened = 0
