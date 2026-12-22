@@ -1,0 +1,181 @@
+# An Alpine Linux container. The kernel, processor and memory are those of its host.
+name: alpine-container
+description: Alpine Linux container with BusyBox
+hostname: alpine
+issue: Welcome to Alpine Linux 3.19
+busybox: 1.36.1
+os_release:
+  NAME: Alpine Linux
+  ID: alpine
+  VERSION_ID: 3.19.0
+  PRETTY_NAME: Alpine Linux v3.19
+  HOME_URL: https://alpinelinux.org/
+  BUG_REPORT_URL: https://gitlab.alpinelinux.org/alpine/aports/-/issues
+kernel:
+  release: 5.4.0-169-generic
+  version: "#187-Ubuntu SMP"
+  machine: x86_64
+cpu:
+  model_name: Intel(R) Xeon(R) CPU E5-2676 v3 @ 2.40GHz
+memory_kb: 4030012
+storage:
+  device: overlay
+network:
+  interface: eth0
+  address: 172.17.0.2
+  prefix: 16
+  gateway: 172.17.0.1
+  mac: 02:42:ac:11:00:02
+  nameservers: [10.0.2.3]
+
+accounts:
+  - {name: root, uid: 0, gid: 0, gecos: root, home: /root, shell: /bin/ash, login: true}
+  - {name: bin, uid: 1, gid: 1, gecos: bin, home: /bin}
+  - {name: daemon, uid: 2, gid: 2, gecos: daemon, home: /sbin}
+  - {name: mail, uid: 8, gid: 12, gecos: mail, home: /var/mail}
+  - {name: sshd, uid: 22, gid: 22, gecos: sshd, home: /dev/null}
+  - {name: guest, uid: 405, gid: 100, gecos: guest, home: /dev/null}
+  - {name: nobody, uid: 65534, gid: 65534, gecos: nobody, home: /}
+
+groups:
+  - {name: root, gid: 0, members: [root]}
+  - {name: bin, gid: 1, members: [root, bin, daemon]}
+  - {name: daemon, gid: 2, members: [root, bin, daemon]}
+  - {name: mail, gid: 12, members: [mail]}
+  - {name: shadow, gid: 42}
+  - {name: users, gid: 100}
+  - {name: nobody, gid: 65534}
+
+directories:
+  - /etc/apk/keys
+  - /etc/crontabs
+  - /etc/periodic
+  - /lib/apk/db
+  - /var/run
+
+commands:
+  /bin:
+    - ash
+    - base64
+    - busybox
+    - cat
+    - chattr
+    - chgrp
+    - chmod
+    - chown
+    - cp
+    - date
+    - dd
+    - df
+    - dmesg
+    - echo
+    - egrep
+    - "false"
+    - fgrep
+    - grep
+    - gunzip
+    - gzip
+    - hostname
+    - kill
+    - ln
+    - ls
+    - lsattr
+    - mkdir
+    - mktemp
+    - mount
+    - mv
+    - ping
+    - ping6
+    - printenv
+    - ps
+    - pwd
+    - rm
+    - rmdir
+    - sed
+    - sh
+    - sleep
+    - stat
+    - su
+    - sync
+    - tar
+    - touch
+    - "true"
+    - uname
+    - watch
+    - zcat
+  /sbin:
+    - apk
+    - arp
+    - fdisk
+    - halt
+    - ifconfig
+    - ip
+    - poweroff
+    - reboot
+    - route
+    - sysctl
+  /usr/bin:
+    - awk
+    - basename
+    - bzip2
+    - clear
+    - cmp
+    - crontab
+    - cut
+    - diff
+    - dirname
+    - du
+    - env
+    - find
+    - free
+    - getent
+    - groups
+    - head
+    - id
+    - killall
+    - less
+    - md5sum
+    - more
+    - nc
+    - nl
+    - nohup
+    - nproc
+    - nsenter
+    - nslookup
+    - passwd
+    - pgrep
+    - pkill
+    - printf
+    - readlink
+    - realpath
+    - reset
+    - seq
+    - sha1sum
+    - sha256sum
+    - sha512sum
+    - sort
+    - tail
+    - tee
+    - test
+    - timeout
+    - top
+    - tr
+    - tty
+    - uniq
+    - unshare
+    - unzip
+    - uptime
+    - vi
+    - wc
+    - wget
+    - which
+    - who
+    - whoami
+    - xargs
+    - xxd
+    - "yes"
+  /usr/sbin:
+    - adduser
+    - chpasswd
+    - chroot
+    - deluser

@@ -130,7 +130,12 @@ def test_clones_are_independent(profile: SystemProfile) -> None:
 
 
 def test_builtin_profile_content(profile: SystemProfile) -> None:
-    assert builtin_system_profiles() == ["embedded-linux", "ubuntu-server"]
+    assert builtin_system_profiles() == [
+        "alpine-container",
+        "debian-container",
+        "embedded-linux",
+        "ubuntu-server",
+    ]
     fs = profile.filesystem
     passwd = fs.read("/etc/passwd").decode()
     assert passwd.startswith("root:x:0:0:root:/root:/bin/bash\n")

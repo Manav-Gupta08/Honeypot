@@ -1,0 +1,173 @@
+# A Debian based container. The kernel, processor and memory are those of its host.
+name: debian-container
+description: Debian 12 container with bash
+hostname: debian
+issue: Debian GNU/Linux 12
+os_release:
+  PRETTY_NAME: Debian GNU/Linux 12 (bookworm)
+  NAME: Debian GNU/Linux
+  VERSION_ID: "12"
+  VERSION: 12 (bookworm)
+  VERSION_CODENAME: bookworm
+  ID: debian
+  HOME_URL: https://www.debian.org/
+  SUPPORT_URL: https://www.debian.org/support
+  BUG_REPORT_URL: https://bugs.debian.org/
+kernel:
+  release: 5.4.0-169-generic
+  version: "#187-Ubuntu SMP"
+  machine: x86_64
+cpu:
+  model_name: Intel(R) Xeon(R) CPU E5-2676 v3 @ 2.40GHz
+memory_kb: 4030012
+storage:
+  device: overlay
+network:
+  interface: eth0
+  address: 172.17.0.2
+  prefix: 16
+  gateway: 172.17.0.1
+  mac: 02:42:ac:11:00:02
+  nameservers: [10.0.2.3]
+
+accounts:
+  - {name: root, uid: 0, gid: 0, gecos: root, home: /root, shell: /bin/bash, login: true}
+  - {name: daemon, uid: 1, gid: 1, gecos: daemon, home: /usr/sbin}
+  - {name: bin, uid: 2, gid: 2, gecos: bin, home: /bin}
+  - {name: sys, uid: 3, gid: 3, gecos: sys, home: /dev}
+  - {name: mail, uid: 8, gid: 8, gecos: mail, home: /var/mail}
+  - {name: www-data, uid: 33, gid: 33, gecos: www-data, home: /var/www}
+  - {name: backup, uid: 34, gid: 34, gecos: backup, home: /var/backups}
+  - {name: _apt, uid: 42, gid: 65534, home: /nonexistent}
+  - {name: nobody, uid: 65534, gid: 65534, gecos: nobody, home: /nonexistent}
+
+groups:
+  - {name: root, gid: 0}
+  - {name: daemon, gid: 1}
+  - {name: bin, gid: 2}
+  - {name: sys, gid: 3}
+  - {name: adm, gid: 4}
+  - {name: tty, gid: 5}
+  - {name: mail, gid: 8}
+  - {name: www-data, gid: 33}
+  - {name: backup, gid: 34}
+  - {name: shadow, gid: 42}
+  - {name: staff, gid: 50}
+  - {name: users, gid: 100}
+  - {name: nogroup, gid: 65534}
+
+directories:
+  - /etc/apt/sources.list.d
+  - /usr/lib/x86_64-linux-gnu
+  - /var/lib/dpkg
+
+commands:
+  /usr/bin:
+    - apt
+    - apt-get
+    - awk
+    - base64
+    - basename
+    - bash
+    - cat
+    - chattr
+    - chgrp
+    - chmod
+    - chown
+    - clear
+    - cmp
+    - cp
+    - cut
+    - dash
+    - date
+    - dd
+    - df
+    - diff
+    - dirname
+    - dmesg
+    - dpkg
+    - du
+    - echo
+    - egrep
+    - env
+    - "false"
+    - fgrep
+    - find
+    - getent
+    - grep
+    - groups
+    - gunzip
+    - gzip
+    - head
+    - hostname
+    - id
+    - ln
+    - ls
+    - lsattr
+    - lsblk
+    - lscpu
+    - md5sum
+    - mkdir
+    - mktemp
+    - more
+    - mount
+    - mv
+    - nl
+    - nohup
+    - nproc
+    - nsenter
+    - passwd
+    - perl
+    - printenv
+    - printf
+    - pwd
+    - readlink
+    - realpath
+    - reset
+    - rm
+    - rmdir
+    - sed
+    - seq
+    - sha1sum
+    - sha256sum
+    - sha512sum
+    - sleep
+    - sort
+    - stat
+    - su
+    - sync
+    - tail
+    - tar
+    - tee
+    - test
+    - timeout
+    - touch
+    - tr
+    - "true"
+    - tty
+    - uname
+    - uniq
+    - unshare
+    - users
+    - wc
+    - which
+    - who
+    - whoami
+    - xargs
+    - "yes"
+    - zcat
+  /usr/sbin:
+    - chpasswd
+    - chroot
+    - fdisk
+    - gpasswd
+    - groupadd
+    - useradd
+    - userdel
+    - usermod
+
+links:
+  /bin: usr/bin
+  /sbin: usr/sbin
+  /lib: usr/lib
+  /usr/bin/sh: dash
