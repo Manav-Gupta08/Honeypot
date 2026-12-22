@@ -75,6 +75,24 @@ All notable changes to this project are documented in this file. The format foll
 - Device profiles that describe an industrial device, its process and where Modbus,
   S7comm and BACnet have each value. Built in are `pump-station`, `water-treatment` and
   `air-handling`.
+- Canary tokens: made-up values that the operator plants with `canary_tokens` in the
+  configuration, or that honeypots issue while they run. The use of one on any honeypot is
+  recorded with the address it was given to.
+- Event schema 1.4: the `canary.triggered` event. Events of versions 1.0 to 1.3 are still
+  read.
+- Cloud metadata honeypot: the metadata service of an AWS, Google Cloud or Azure instance,
+  which hands out made-up credentials.
+- S3 honeypot: decoy buckets for each source address, checks of AWS signatures with the
+  keys that the cloud honeypots issue, and detection of enumeration, deletion, access
+  changes, ransom notes and encryption with a client's key.
+- Docker honeypot: an open Docker engine whose containers run in the simulated shell, with
+  `exec`, `attach`, builds and file transfer. It recognises container escapes, which lead to
+  a simulated host, miners, swarm changes and disrupted containers.
+- Kubernetes honeypot: an API server and a kubelet over HTTPS that work with `kubectl`, with
+  workloads, watches, logs, `exec` over WebSockets, secrets, service account tokens and
+  roles. It recognises new workloads, persistence, stolen secrets and privilege escalation.
+- System profiles `alpine-container` and `debian-container`, and the shell commands
+  `chroot`, `nsenter`, `unshare`, `fdisk` and `apk`.
 - System profile `embedded-linux`, a MIPS device with BusyBox, on which the simulated
   shell and its tools act like BusyBox's. The shell also gained the commands
   `ifconfig`, `route`, `tftp` and `ftpget`, and runs commands of several lines, with
@@ -133,7 +151,7 @@ All notable changes to this project are documented in this file. The format foll
 - A plugin may declare the same protocol name once per transport, so one plugin can
   serve a protocol over both TCP and UDP.
 - The container image and compose file publish the new services, and the compose
-  memory limit is 512 MiB.
+  memory limit is 1 GiB.
 - The HTTP request loop is a base class that other plugins speaking HTTP, such as
   the Elasticsearch honeypot, build on.
 - Login recording moved next to the credential rules, in a module shared by every
@@ -150,6 +168,9 @@ All notable changes to this project are documented in this file. The format foll
   also offers NTLM, to use NTLM, where it used to refuse the login.
 - paho-mqtt and aiocoap are development dependencies, for the MQTT and CoAP
   integration tests.
+- boto3 and the Python clients of Docker and Kubernetes are development dependencies, for
+  the integration tests of the cloud honeypots.
+- The HTTP request loop can stream answers and hand a connection over to another protocol.
 
 ## [0.1.0]
 

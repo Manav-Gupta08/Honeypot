@@ -10,8 +10,8 @@ means writing protocol behaviour, not infrastructure.
 
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
 > SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
-> device web interfaces, Modbus, S7comm, BACnet, MySQL, PostgreSQL, Redis, MongoDB and
-> Elasticsearch are implemented and tested.
+> device web interfaces, Modbus, S7comm, BACnet, cloud metadata, S3, Docker, Kubernetes,
+> MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested.
 > Further protocols, analytics, a dashboard and distributed deployment are planned;
 > see the [roadmap](docs/roadmap.md). Only features described as implemented below
 > exist.
@@ -27,7 +27,7 @@ means writing protocol behaviour, not infrastructure.
   used for amplification. TLS is supported on TCP.
 - **Sessions.** Every interaction belongs to a session with a stable id, and every
   event carries the session's context.
-- **Event pipeline.** A versioned, validated event schema with 17 event types. Events
+- **Event pipeline.** A versioned, validated event schema with 18 event types. Events
   go through a non-blocking bounded queue with de-duplication, enrichment, batching
   and retries. They are delivered to console, JSON Lines and SQLite sinks.
 - **HTTP honeypot** (interaction levels 1 and 2):
@@ -96,6 +96,22 @@ means writing protocol behaviour, not infrastructure.
   - **BACnet**: a building controller over UDP, with replies bounded against
     amplification. It recognises searches, writes, restarts and attempts to silence the
     device.
+- **Cloud honeypots**, which hand out made-up credentials and recognise them when they
+  are used:
+  - **Cloud metadata** (level 2): the metadata service of an AWS, Google Cloud or Azure
+    instance. It recognises requests for credentials and startup scripts.
+  - **S3** (level 2): decoy buckets, some public. It checks signatures, accepts the
+    access keys that the other cloud honeypots hand out, and recognises enumeration,
+    deletion, ransom notes and encryption with the attacker's key.
+  - **Docker** (level 3): an engine that is open to anyone. Commands in containers run in
+    the simulated shell, and a container that breaks out reaches a simulated host. It
+    recognises escapes, miners and changes to the containers that were there before.
+  - **Kubernetes** (level 3): an API server and a kubelet that work with `kubectl`. It
+    recognises new workloads, stolen secrets and tokens, changed roles and webhooks, and
+    the same escapes.
+- **Canary tokens**: made-up values that you plant, or that the cloud honeypots issue. When
+  one appears in what a client sends to any honeypot, the event names the token and the
+  address it was given to.
 - **DNS honeypot** (level 2): an authoritative-only server over UDP and TCP that
   records queries and recognises zone transfers, fingerprinting and open resolver
   probes. It never recurses, and its UDP replies are bounded against amplification.
@@ -117,19 +133,19 @@ means writing protocol behaviour, not infrastructure.
   module and UDF loading, server-side scripts and ransom notes. Each source address
   gets its own copy of the decoy data, so what one attacker deletes the others still
   see.
-- **Simulated Linux system** shared by SSH, Telnet, FTP and the device web interface:
-  an Ubuntu server or a BusyBox device with an in-memory filesystem and a shell with over 100 commands written in Python. Every
-  command line is recorded and tagged by intent, such as download, persistence or
-  evasion.
+- **Simulated Linux system** shared by SSH, Telnet, FTP, the device web interface, Docker
+  and Kubernetes: an Ubuntu server, a BusyBox device or a container, with an in-memory
+  filesystem and a shell with over 100 commands written in Python. Every command line is
+  recorded and tagged by intent, such as download, persistence or evasion.
 - **Command-line interface** to run honeypots, validate configuration, inspect
   plugins, browse recorded sessions and events, and check health.
 - **Container image** that runs as a non-root user on a read-only filesystem.
 
 Nothing an attacker sends is executed, fetched, resolved or stored as a file. Uploads
 are recorded as a hash and a short preview. Files sent over SSH, FTP or SMB are kept
-in memory until the connection ends, never on disk. The database honeypots keep
-their data in memory: scripts, programs and libraries they are asked to run are
-recorded and never run.
+in memory until the connection ends, never on disk. The database and cloud honeypots
+keep their data in memory: scripts, programs, libraries and container images they are
+asked to run are recorded and never run.
 
 ## Quick start
 
@@ -211,13 +227,18 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [S7comm honeypot](docs/protocols/s7comm.md) | Variables, status lists, program blocks and passwords |
 | [BACnet honeypot](docs/protocols/bacnet.md) | Objects, priorities, device control and the amplification guard |
 | [Device profiles](docs/device-profiles.md) | The industrial devices and processes, and how to write your own |
+| [Cloud metadata honeypot](docs/protocols/cloud-metadata.md) | AWS, Google Cloud and Azure metadata, and the credentials in it |
+| [S3 honeypot](docs/protocols/s3.md) | Decoy buckets, access keys and ransom detection |
+| [Docker honeypot](docs/protocols/docker.md) | Containers, builds, escapes and the container rules |
+| [Kubernetes honeypot](docs/protocols/kubernetes.md) | The API server, the kubelet, pods and access |
+| [Canary tokens](docs/canary-tokens.md) | Planting made-up values and recognising stolen ones |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
 | [Redis honeypot](docs/protocols/redis.md) | Commands, replication and module attacks |
 | [MongoDB honeypot](docs/protocols/mongodb.md) | Commands, SCRAM logins and ransom detection |
 | [Elasticsearch honeypot](docs/protocols/elasticsearch.md) | REST API, scripts and snapshot attacks |
-| [Simulated system](docs/simulated-system.md) | The filesystem, shell and system profiles behind SSH, Telnet, FTP and the device web interface |
+| [Simulated system](docs/simulated-system.md) | The filesystem, shell and system profiles behind SSH, Telnet, FTP, the device web interface and containers |
 | [Events](docs/events.md) | The event schema and storage format |
 | [Plugin development](docs/plugins.md) | Writing a new honeypot plugin |
 | [Architecture](docs/architecture.md) | Design, components and architectural decisions |

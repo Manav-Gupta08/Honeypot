@@ -43,9 +43,8 @@ These properties are enforced in code and covered by automated tests.
 
 - **Nothing is executed.** No input is passed to a shell, interpreter, template
   engine, deserializer or `eval`. XML is parsed only after documents that declare a
-  DOCTYPE or entities are rejected. The simulated shell of SSH, Telnet, FTP and
-  the device web interface is a
-  parser and a set of Python functions working on an in-memory filesystem: it never
+  DOCTYPE or entities are rejected. The simulated shell of SSH, Telnet, FTP, the
+  device web interface, Docker and Kubernetes is a parser and a set of Python functions working on an in-memory filesystem: it never
   starts a process or touches a real file, and arithmetic, globbing and text tools
   are written so that no input makes them slow. The database honeypots keep their
   data in memory: `COPY ... PROGRAM`, user-defined functions, Redis modules and Lua
@@ -61,7 +60,12 @@ These properties are enforced in code and covered by automated tests.
   only recorded. MQTT messages and CoAP requests are recorded and control
   nothing: a changed CoAP resource is a value in memory. The Modbus, S7comm and BACnet
   honeypots control no equipment: their process is computed, and program blocks loaded
-  over S7comm are never interpreted.
+  over S7comm are never interpreted. The Docker and Kubernetes honeypots use no container
+  engine: a container is an in-memory filesystem and the simulated shell, and the host that
+  an escaped container reaches is simulated as well.
+- **No real credentials.** The keys, tokens and passwords that the cloud honeypots hand out
+  are random, made for each source address and valid nowhere else. The cloud metadata
+  honeypot never asks the metadata service of the machine it runs on.
 - **No outbound activity.** Request contents never cause name resolution or outbound
   connections. URLs, hosts and JNDI expressions in requests are only recorded.
   `wget`, `curl` and the other network commands of the simulated shell only pretend.
@@ -76,7 +80,8 @@ These properties are enforced in code and covered by automated tests.
   industrial honeypots do not act as a gateway or router to other devices, and the BACnet
   honeypot sends no broadcasts and refuses to manage them.
   Commands injected into the device web interface run in the simulated shell, and
-  changed DNS servers are only shown. Plugins must declare outbound network needs in their metadata,
+  changed DNS servers are only shown. The Docker honeypot pulls no images and fetches no
+  build contexts, and the Kubernetes honeypot calls no webhooks. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
 - **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
   and name, an HTTP request keeps a bounded preview of its body, and an email message
@@ -86,7 +91,9 @@ These properties are enforced in code and covered by automated tests.
   when the connection ends. Files sent over SMB are kept in the connection's copy of
   the shares in the same way. Files that commands injected into the device web interface
   write are kept in memory for each source address, within a quota. Program blocks loaded
-  over S7comm are hashed as they arrive and not kept.
+  over S7comm are hashed as they arrive and not kept. Objects uploaded to the S3 honeypot
+  and files copied into containers are kept in memory for each source address, within a
+  quota.
 - **Bounded resources.** Each listener enforces limits on:
   - total connections,
   - connections per source,
@@ -110,7 +117,10 @@ These properties are enforced in code and covered by automated tests.
   way. The device web interface honeypot bounds the logins, users, settings and files of
   each address, for at most `max_tracked_sources` addresses. The industrial honeypots
   bound message and block sizes, and a source address can change only the fixed memory or
-  objects of the device, for at most `max_tracked_sources` addresses. The event queue is bounded: when it is full,
+  objects of the device, for at most `max_tracked_sources` addresses. The S3, Docker and
+  Kubernetes honeypots bound the objects, containers and files that each address may keep,
+  for at most `max_tracked_sources` addresses, and the number of canary tokens remembered
+  is bounded too. The event queue is bounded: when it is full,
   events are dropped and counted, and the services keep working.
 - **No reflection amplification.** UDP replies are capped at a configurable multiple
   of the request size. The DNS honeypot sends a truncated reply, or none, when a full
@@ -129,7 +139,7 @@ These properties are enforced in code and covered by automated tests.
 - **Failure isolation.** An exception in a connection handler ends only that session.
   A plugin that fails to start does not stop the others.
 - **Restricted plugin access.** A plugin receives a context object that can create
-  listeners and sessions. It has no direct access to the event pipeline, storage or
+  listeners and sessions and issue canary tokens. It has no direct access to the event pipeline, storage or
   other plugins.
 - **Least privilege at rest.** Event files and databases are created with mode
   `0640` and their directories with `0750`. The SQLite reader used by the command
@@ -156,6 +166,10 @@ The code cannot enforce everything. When deploying:
 7. **Keep SSH host keys private.** Store `host_key_directory` outside anything a decoy
    service can reach, and keep the real SSH server on another port restricted to
    trusted addresses.
+8. **Plant only made-up values.** Canary tokens, decoy buckets, secrets and startup scripts
+   are shown to attackers. Never put a real credential into them, never mount a real
+   Docker socket into the honeypot's container, and do not redirect the metadata address of
+   a real cloud instance to the honeypot.
 
 ## Known limitations
 
