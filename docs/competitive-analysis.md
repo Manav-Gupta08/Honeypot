@@ -82,6 +82,9 @@ No code from these projects is used in Honeypot.
   - port scan detection (through iptables).
 - **Data:** alerts by log file, syslog, email, webhooks and similar channels. The
   emphasis is on high-signal alerting rather than deep interaction.
+- **Related:** the same authors publish Canarytokens
+  (https://github.com/thinkst/canarytokens), a separate service that makes tokens which
+  report their own use, such as web addresses and documents.
 - **What it teaches:** configuration-driven deployment and low resource use. For
   internal-network canaries, a single alert is already valuable.
 - **Limitations relative to our goals:** low interaction by design. Limited
@@ -148,6 +151,7 @@ No code from these projects is used in Honeypot.
 | IoT and messaging | No | MQTT among its services | No | Not listed | Not listed | Via components | MQTT broker with decoy devices, CoAP device, UPnP router and web interfaces of a router, camera and NAS; device takeover, known exploit and download detection | Further protocols, such as RTSP |
 | Databases | No | Selected | No | Selected | Credentials | Via components | MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch with per-source data and attack detection | More engines |
 | Industrial | No | No | Strong | No | No | Via Conpot | Modbus, S7comm and BACnet with device profiles, one simulated process that reacts to writes, program block recording and write detection | Further protocols, such as EtherNet/IP and IEC 60870-5-104 |
+| Cloud and containers | Not listed | Not listed | Not listed | Not listed | Not listed | Not compared | Cloud metadata, S3, Docker and Kubernetes with made-up credentials that are recognised when used, simulated containers and escape detection | Container registries, dashboards and build servers |
 | Malware capture | Downloads | Strong | No | No | No | Via components | Upload hashes only | Phase 9 |
 | Common event schema | Own | Own | Own | Own | Own | Normalised in the pipeline | Yes | Yes |
 | Cross-protocol correlation | No | No | No | No | No | Through dashboards | No | Phase 10 |

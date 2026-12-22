@@ -30,7 +30,7 @@ protocol-aware behaviour and pass protocol and integration tests.
 | 5 | Email, file-sharing and remote-management services | Done |
 | 6 | IoT and messaging protocols | Done |
 | 7 | Industrial control systems | Done |
-| 8 | Cloud and infrastructure deception | Planned |
+| 8 | Cloud and infrastructure deception | Done |
 | 9 | Malware collection and static analysis | Planned |
 | 10 | Behaviour analysis and threat intelligence | Planned |
 | 11 | Dashboard and investigation management | Planned |
@@ -149,9 +149,23 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] BACnet/IP: discovery, properties, priority arrays, restarts and communication
       control, with replies that stay within the amplification guard
 
+### Phase 8: cloud and infrastructure deception
+
+- [x] Canary tokens, planted by the operator or issued by honeypots, recognised in the
+      events of every honeypot
+- [x] Event schema 1.4: the `canary.triggered` event
+- [x] Cloud metadata services of AWS, Google Cloud and Azure with made-up credentials
+- [x] S3: decoy buckets, signature checks with keys that other decoys issued, and detection
+      of enumeration, deletion, ransom notes and encryption by the attacker
+- [x] Docker Engine API: containers whose commands run in the simulated shell, builds, file
+      transfer, and escapes that lead to a simulated host
+- [x] Kubernetes API server and kubelet that work with `kubectl`: workloads, watches, logs,
+      `exec`, secrets, service account tokens and roles
+- [x] Detection of container escapes, miners, persistence and privilege escalation
+- [x] Alpine and Debian container system profiles
+
 ### Later phases
 
-- [ ] Phase 8: cloud metadata decoys, Kubernetes and Docker API decoys, canary tokens
 - [ ] Phase 9: quarantined sample storage, static analysis, YARA scanning
 - [ ] Phase 10: behaviour analysis, cross-protocol correlation, MITRE ATT&CK
       mapping, threat intelligence enrichment, risk scoring with evidence
