@@ -12,6 +12,17 @@ from typing import Any
 
 import pytest
 
+from honeypot.deception.cloud import common as cloud_common
+from honeypot.deception.cloud import containers as cloud_containers
+from honeypot.deception.cloud.docker import api as docker_api
+from honeypot.deception.cloud.docker import engine as docker_engine
+from honeypot.deception.cloud.kubernetes import cluster as kubernetes_cluster
+from honeypot.deception.cloud.kubernetes import documents as kubernetes_documents
+from honeypot.deception.cloud.kubernetes import settings as kubernetes_settings
+from honeypot.deception.cloud.metadata import services as metadata_services
+from honeypot.deception.cloud.s3 import api as s3_api
+from honeypot.deception.cloud.s3 import settings as s3_settings
+from honeypot.deception.cloud.s3 import signature as s3_signature
 from honeypot.deception.files.smb import files as smb_files
 from honeypot.deception.files.smb import rpc as smb_rpc
 from honeypot.deception.files.smb import settings as smb_settings
@@ -40,6 +51,7 @@ from honeypot.deception.system import profile
 from honeypot.deception.web import detection, forms
 from honeypot.deception.web.detection import RequestView, detect
 from honeypot.deception.web.http import server
+from honeypot.sessions import canary
 
 LENGTH = 20_000
 BUDGET_SECONDS = 0.5
@@ -123,12 +135,24 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         device_exploits,
         ics_profile,
         s7comm_codec,
+        canary,
+        cloud_common,
+        cloud_containers,
+        docker_api,
+        docker_engine,
+        kubernetes_cluster,
+        kubernetes_documents,
+        kubernetes_settings,
+        metadata_services,
+        s3_api,
+        s3_settings,
+        s3_signature,
     )
     for module in modules:
         for attribute, value in vars(module).items():
             if attribute.startswith("__"):
                 continue
-            label = module.__name__.removeprefix("honeypot.deception.")
+            label = module.__name__.removeprefix("honeypot.").removeprefix("deception.")
             _collect(value, found, f"{label}.{attribute}")
     return found
 
