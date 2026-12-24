@@ -152,7 +152,7 @@ No code from these projects is used in Honeypot.
 | Databases | No | Selected | No | Selected | Credentials | Via components | MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch with per-source data and attack detection | More engines |
 | Industrial | No | No | Strong | No | No | Via Conpot | Modbus, S7comm and BACnet with device profiles, one simulated process that reacts to writes, program block recording and write detection | Further protocols, such as EtherNet/IP and IEC 60870-5-104 |
 | Cloud and containers | Not listed | Not listed | Not listed | Not listed | Not listed | Not compared | Cloud metadata, S3, Docker and Kubernetes with made-up credentials that are recognised when used, simulated containers and escape detection | Container registries, dashboards and build servers |
-| Malware capture | Downloads | Strong | No | No | No | Via components | Upload hashes only | Phase 9 |
+| Malware capture | Downloads | Strong | No | No | No | Via components | Quarantine for the files every honeypot receives, static analysis and YARA rules; addresses in download commands are not fetched | Dynamic analysis in isolation |
 | Common event schema | Own | Own | Own | Own | Own | Normalised in the pipeline | Yes | Yes |
 | Cross-protocol correlation | No | No | No | No | No | Through dashboards | No | Phase 10 |
 | Plugin model | Commands and outputs | Modules | Protocol modules | Modules | Capabilities | Containers | Validated plugins with entry points | Plus isolation |
@@ -171,8 +171,9 @@ No code from these projects is used in Honeypot.
    must trace back to observations.
 4. **Light footprint.** A single sensor needs Python and SQLite, not a search cluster.
    Larger deployments can add backends through the sink interface.
-5. **Security of the honeypot itself.** Nothing is executed, fetched or written from
-   attacker input. Each of these guarantees is backed by a test.
+5. **Security of the honeypot itself.** Nothing an attacker sends is executed or fetched,
+   and files are stored only on request and in a form that cannot run. Each of these
+   guarantees is backed by a test.
 
 ## Where existing projects are ahead
 

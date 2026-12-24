@@ -31,7 +31,7 @@ protocol-aware behaviour and pass protocol and integration tests.
 | 6 | IoT and messaging protocols | Done |
 | 7 | Industrial control systems | Done |
 | 8 | Cloud and infrastructure deception | Done |
-| 9 | Malware collection and static analysis | Planned |
+| 9 | Malware collection and static analysis | Done |
 | 10 | Behaviour analysis and threat intelligence | Planned |
 | 11 | Dashboard and investigation management | Planned |
 | 12 | Distributed deployment | Planned |
@@ -164,9 +164,22 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] Detection of container escapes, miners, persistence and privilege escalation
 - [x] Alpine and Debian container system profiles
 
+### Phase 9: malware collection and static analysis
+
+- [x] Collection of uploads, mail attachments and files written by commands and database
+      statements, from every honeypot that receives files
+- [x] SFTP and input for commands in the SSH honeypot
+- [x] Quarantine: encoded storage by hash, limits, duplicates, retention
+- [x] Static analysis in a locked-down process for each file: type, ELF, PE, archives,
+      encoded parts of scripts and indicators of compromise
+- [x] YARA rules, built in and from the operator, families and verdicts with evidence
+- [x] Relations between samples
+- [x] Event schema 1.5: the `sample.collected` event
+- [x] `honeypot samples` commands
+- [ ] Dynamic analysis in a separate, isolated system (depends on phase 13)
+
 ### Later phases
 
-- [ ] Phase 9: quarantined sample storage, static analysis, YARA scanning
 - [ ] Phase 10: behaviour analysis, cross-protocol correlation, MITRE ATT&CK
       mapping, threat intelligence enrichment, risk scoring with evidence
 - [ ] Phase 11: management API with authentication, role-based access control and
