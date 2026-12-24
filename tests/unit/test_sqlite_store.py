@@ -1,11 +1,13 @@
 import sqlite3
 import uuid
 from contextlib import closing
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
 from honeypot.common.errors import StorageError
+from honeypot.common.timeutil import utc_now
 from honeypot.storage.sqlite import SCHEMA_VERSION, SqliteStore
 from honeypot.telemetry.events import Endpoint, Event, EventType
 from tests.helpers import make_event
@@ -141,3 +143,54 @@ def test_store_must_be_open(tmp_path: Path) -> None:
     with pytest.raises(StorageError, match="already open"):
         store.open_for_writing()
     store.close()
+
+
+def test_events_can_be_read_from_a_time_on(tmp_path: Path) -> None:
+    """Sessions that were open at that time are read from their start."""
+    now = utc_now()
+    ended, crossing, unfinished, old, recent = (uuid.uuid4() for _ in range(5))
+
+    def at(session: uuid.UUID, kind: EventType, minutes: float, **data: object) -> Event:
+        moment = now - timedelta(minutes=minutes)
+        return make_event(kind, session_id=session, timestamp=moment, data=data)
+
+    def started(session: uuid.UUID, minutes: float) -> Event:
+        return at(session, EventType.SESSION_STARTED, minutes, interaction_level=1)
+
+    def closed(session: uuid.UUID, minutes: float, lasted: float) -> Event:
+        return at(
+            session,
+            EventType.SESSION_ENDED,
+            minutes,
+            reason="completed",
+            duration_seconds=lasted * 60,
+            event_count=1,
+        )
+
+    store = open_store(tmp_path / "events.db")
+    try:
+        store.write_events(
+            [
+                started(ended, 90),
+                closed(ended, 80, 10),
+                started(crossing, 70),
+                closed(crossing, 30, 40),
+                started(unfinished, 65),
+                started(old, 3 * 24 * 60),
+                started(recent, 10),
+            ]
+        )
+        found = [
+            (event.session_id, event.type) for event in store.iter_events(now - timedelta(hours=1))
+        ]
+        everything = list(store.iter_events())
+    finally:
+        store.close()
+    assert found == [
+        (crossing, EventType.SESSION_STARTED),
+        (unfinished, EventType.SESSION_STARTED),
+        (crossing, EventType.SESSION_ENDED),
+        (recent, EventType.SESSION_STARTED),
+    ]
+    assert everything[0].session_id == old
+    assert len(everything) == 7

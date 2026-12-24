@@ -8,9 +8,9 @@ thread-safe; callers must use it from one thread at a time.
 import json
 import sqlite3
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +69,8 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
 )
 
 SCHEMA_VERSION = len(MIGRATIONS)
+MAX_SESSION_AGE = timedelta(days=1)
+"""The highest value of ``session_timeout_seconds``."""
 
 _EVENT_COLUMNS = (
     "event_id, schema_version, type, timestamp, sensor_id, honeypot, instance, session_id, "
@@ -241,6 +243,45 @@ class SqliteStore:
             params,
         ).fetchall()
         return [_row_to_event(row) for row in rows]
+
+    def iter_events(self, since: datetime | None = None) -> Iterator[Event]:
+        """Events in chronological order, without holding them all in memory.
+
+        With ``since``, the events from then on, after the earlier events of the sessions
+        that were open at that time.
+        """
+        connection = self._require_open()
+        if since is None:
+            yield from self._stream("SELECT {} FROM events ORDER BY timestamp, rowid", ())
+            return
+        start = format_timestamp(since)
+        # No session lasts longer than a day, so an older one without an end was cut off.
+        oldest = format_timestamp(since - MAX_SESSION_AGE)
+        open_then = [
+            row[0]
+            for row in connection.execute(
+                "SELECT session_id FROM sessions WHERE started_at >= ? AND started_at < ? "
+                "AND (ended_at IS NULL OR ended_at >= ?) ORDER BY started_at",
+                (oldest, start, start),
+            )
+        ]
+        for session_id in open_then:
+            yield from self._stream(
+                "SELECT {} FROM events WHERE session_id = ? AND timestamp < ? "
+                "ORDER BY timestamp, rowid",
+                (session_id, start),
+            )
+        yield from self._stream(
+            "SELECT {} FROM events WHERE timestamp >= ? ORDER BY timestamp, rowid", (start,)
+        )
+
+    def _stream(self, query: str, params: Sequence[Any]) -> Iterator[Event]:
+        connection = self._require_open()
+        try:
+            for row in connection.execute(query.format(_EVENT_COLUMNS), params):
+                yield _row_to_event(row)
+        except sqlite3.Error as exc:
+            raise StorageError(f"cannot read database {self.path}: {exc}") from exc
 
     def _migrate(self, connection: sqlite3.Connection) -> None:
         version = connection.execute("PRAGMA user_version").fetchone()[0]
