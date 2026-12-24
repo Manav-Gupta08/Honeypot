@@ -8,8 +8,9 @@ heading. Status markers distinguish what exists from what is planned. See the
 
 1. **One engine, many protocols.** Connection handling, limits, sessions, telemetry
    and health are written once. A protocol plugin contains only protocol behaviour.
-2. **Safe by construction.** The platform never executes, fetches or writes to disk
-   what attackers send. Every resource an attacker can consume is bounded.
+2. **Safe by construction.** The platform never executes or fetches what attackers send. It
+   writes files of attackers to disk only if asked to, in a form that cannot run. Every
+   resource an attacker can consume is bounded.
 3. **Uniform, trustworthy data.** Every observation becomes a validated, versioned
    event with the same envelope, whichever protocol produced it. Cross-protocol
    analysis is only possible on top of this.
@@ -66,7 +67,21 @@ complexity, failure modes and debugging cost before there is a need for them.
                      |  Session manager (sessions/)                 |
                      |  session ids, envelope fields, lifecycle,    |
                      |  canary tokens                               |
-                     +----------------------+-----------------------+
+                     +----------------------+--------------+--------+
+                                            |              | content of files
+                                            |              v (if enabled)
+                                            |     +--------+---------------+
+                                            |     | Collector (collection/)|
+                                            |     | quarantine, index      |
+                                            |     +---+----------------+---+
+                                            |         |                ^
+                                            |  sample |                | report
+                                            |         v                |
+                                            |     +---+----------------+---+
+                                            |     | Analysis process, one  |
+                                            |     | for each sample        |
+                                            |     | (malware_analysis/)    |
+                                            |     +------------------------+
                                             | Event (validated)
                      +----------------------v-----------------------+
                      |  Event pipeline (telemetry/)                 |
@@ -88,6 +103,8 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.telemetry` | Event schema, enrichment, pipeline and sinks |
 | `honeypot.storage` | SQLite schema, migrations, writer and read-only reader |
 | `honeypot.sessions` | Session lifecycle, event emission and the registry of canary tokens |
+| `honeypot.collection` | The collector that takes files from sessions, the quarantine, the index of samples and the `samples` commands |
+| `honeypot.malware_analysis` | File types, ELF and PE details, archives, indicators, YARA rules and verdicts, the process that analyses a sample and the code that starts it |
 | `honeypot.network` | TCP and UDP listeners, admission control, TLS, framed reading and TLS started mid-connection, and the bridge that runs asyncio protocol libraries over a listener's connections |
 | `honeypot.plugins` | Plugin contract, `NetworkHoneypot` base class, registry |
 | `honeypot.core` | Engine, health reporting, logging setup |
@@ -108,7 +125,9 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.cli` | Command-line interface |
 
 Dependencies point downwards in the diagram. `common` depends on nothing. `telemetry`
-does not know about plugins. Plugins do not know about the pipeline or storage.
+does not know about plugins. Plugins do not know about the pipeline, storage or the
+collection: they hand content to their session. `malware_analysis` knows nothing of the rest
+but `common`, and can be used by itself.
 
 ## Lifecycle
 
@@ -119,8 +138,10 @@ does not know about plugins. Plugins do not know about the pipeline or storage.
    `settings` against the plugin's settings model; for HTTP this loads the profile.
    It checks the listen entries and sorts instances so that dependencies start first.
    Any error stops startup before a port is opened.
-3. **Start.** The engine opens the sinks, starts the pipeline and creates the session
-   manager. It then starts each plugin with a `PluginContext`. When a plugin fails:
+3. **Start.** The engine opens the sinks and starts the pipeline. If malware collection is
+   enabled, it compiles the YARA rules and opens the quarantine; if that fails, startup
+   stops. It creates the session manager and then starts each plugin with a `PluginContext`.
+   When a plugin fails:
    - the error is recorded,
    - instances that depend on it are skipped,
    - the other plugins continue.
@@ -131,6 +152,7 @@ does not know about plugins. Plugins do not know about the pipeline or storage.
 5. **Stop** on SIGINT or SIGTERM:
    - plugins stop in reverse order, cancelling their handlers within a timeout,
    - sessions still open are closed with reason `shutdown`,
+   - collected files that are waiting are stored, without analysing them,
    - the pipeline drains within `shutdown_timeout_seconds`,
    - the sinks are closed.
 
@@ -146,6 +168,10 @@ does not know about plugins. Plugins do not know about the pipeline or storage.
 4. When the handler finishes, or a limit, error or shutdown ends it, the listener
    emits `connection.closed` and then `session.ended`, each with a reason.
 
+Content that a client sent as a file is handed to the session together with its event. If
+malware collection is enabled, the collector queues it, stores it, has it analysed and
+publishes a `sample.collected` event with the context of the first one.
+
 UDP follows the same model. Datagrams from one source address and port share a
 session, and idle sessions expire.
 
@@ -153,11 +179,10 @@ session, and idle sessions expire.
 
 Each decision records the choice, the reason and its consequences.
 
-**D1. Python with asyncio.** Python has the richest ecosystem for protocol parsing
-and security tooling, and it is the language of most existing honeypots, which makes
-contribution easier. asyncio handles tens of thousands of mostly idle connections in
-one process.
-*Consequence:* CPU-heavy work, such as future malware analysis, has to run in worker
+**D1. Python with asyncio.** Python has the richest ecosystem for protocol parsing and
+security tooling, and it is the language of most existing honeypots, which makes
+contribution easier. asyncio handles tens of thousands of mostly idle connections in one
+process. *Consequence:* CPU-heavy work, such as malware analysis, has to run in worker
 processes.
 
 **D2. Plugins as classes with declarative metadata.** The `PluginMetadata` dataclass
@@ -368,6 +393,31 @@ that recognise escapes and miners.
 *Consequence:* images are only names. The program of an unknown image is assumed to run and
 prints nothing, and what attackers download never arrives.
 
+**D29. One locked-down process for each sample.** Programs that read hostile files are
+attacked through them. Each sample is therefore analysed in a new process that reads the
+sample from its standard input, gives up files, sockets, child processes and disk writes
+with resource limits, and only then looks at it. YARA-X does the scanning and reads program
+headers: it is written in Rust and is the successor of YARA. Its report is validated as if
+it came from the network. *Consequence:* starting a process costs about a tenth of a second
+for each sample. The limits work without privileges on any Linux, but are weaker than a
+separate user or a virtual machine. YARA-X generates machine code, which systems that forbid
+writable and executable memory refuse.
+
+**D30. Collection is off by default and stores encoded files.** Keeping malware is a
+decision with legal and practical consequences, so the operator has to make it. Stored files
+are encoded, not to hide them, but so that nothing runs them by accident and virus scanners
+leave them alone. Attackers decide what arrives, so number and size are limited, also for
+each source. *Consequence:* an attacker can use up the room for new samples from many
+addresses. What finds no room is still analysed and recorded.
+
+**D31. Files from commands, not downloads.** Attackers write programs through the shell:
+with `echo` and `base64`, through `scp`, SFTP and the input of commands, or with statements
+of databases. The simulated filesystem notes what is written and reports it when the file is
+complete. What `wget` and `curl` would fetch is not collected: a honeypot that connects to
+addresses attackers choose could be used against others, and tells them that it is one.
+*Consequence:* most droppers are collected and their next stage is not. Its address is
+recorded, so an analyst can decide to get it elsewhere.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
@@ -398,8 +448,8 @@ intelligence layer:
 
   *HTTP, SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
   device web interfaces, Modbus, S7comm, BACnet, cloud metadata, S3, Docker, Kubernetes and
-  the MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented; the rest
-  planned.*
+  the MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch decoys implemented, as well as
+  malware collection with static analysis; the rest planned.*
 - **Telemetry:** a common event pipeline. *Implemented for a single sensor;
   forwarding to a central collector is planned.*
 - **Intelligence:**
@@ -421,6 +471,8 @@ intelligence layer:
 - The simulated shell does not evaluate `if`, `while`, `until` or `case`: their
   bodies run once. On SSH, Telnet and FTP, changes to the simulated system last only as
   long as the connection.
+- Collected files are not run, so their behaviour is not observed, and files that attackers
+  try to download are not collected.
 - Detection is signature-based and works on single requests. Correlation across
   requests and protocols is not implemented yet.
 - The SQL engine has no recursive common table expressions, window functions,

@@ -201,6 +201,23 @@ plugins.
 `TCPConnection` provides `read(max_bytes)`, which returns `b""` at end of input,
 `write(data)`, `at_eof`, `tls`, `bytes_received` and `bytes_sent`.
 
+## Handing over files
+
+When a client sends a file, pass its content with the event:
+
+```python
+session.emit(
+    EventType.FILE_UPLOADED,
+    {"filename": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+    content=data,
+)
+```
+
+The content does not become part of the event. If the operator enabled [malware
+collection](malware-collection.md), it is kept and analysed; otherwise it is ignored. The
+call never waits. For content without an event of its own, such as an attachment of a
+message, use `session.collect(event, data, filename)` with the event that describes it.
+
 ## Choosing event types
 
 Prefer the most specific type:
@@ -218,8 +235,8 @@ Prefer the most specific type:
 | `exploit.attempt` | Matched attack signatures, with evidence |
 | `service.enumerated` | Reconnaissance |
 
-`canary.triggered` is emitted by the session when an event contains a canary token. Do not
-emit it yourself.
+`canary.triggered` is emitted by the session when an event contains a canary token, and
+`sample.collected` by the malware collection. Do not emit them yourself.
 
 The session and listener emit the session and connection lifecycle events. Do not
 emit them yourself.
@@ -247,7 +264,8 @@ Plugins in this repository share helpers that third-party plugins may use as wel
   template engine or an XML parser that resolves entities.
 - Never open outbound connections or resolve names unless `security.outbound_network`
   is declared and the reason is documented.
-- Never write attacker-supplied content to disk.
+- Never write attacker-supplied content to disk. Hand files to the session instead, as
+  [described above](#handing-over-files).
 - Bound every loop, buffer and parse depth.
 - Escape attacker-controlled strings before logging them with `context.logger`. The
   text log formatter escapes control characters, but structured context belongs in

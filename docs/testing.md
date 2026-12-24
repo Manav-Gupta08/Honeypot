@@ -71,6 +71,11 @@ Pure logic, without sockets:
 - RESP and the Redis keyspace, BSON, the MongoDB wire format, queries, projections
   and updates, and Elasticsearch's indices, queries, sorting, source filtering and
   aggregations,
+- file types, ELF and PE details, archives of every supported format with damaged and
+  hostile ones, indicators and their checksums, the YARA rules with samples that match and
+  harmless files that do not, verdicts and reports,
+- the quarantine: encoding, permissions and damaged files,
+- which files a simulated filesystem reports as written,
 - that the shipped configuration files are valid.
 
 ### Integration tests (`tests/integration`)
@@ -90,8 +95,8 @@ Real sockets on loopback:
   - uploads, HTTPS,
   - the `phpmyadmin`, `router` and `api-gateway` profiles, including JSON logins.
 - **SSH honeypot** with a real SSH client (asyncssh): algorithms, password and key
-  authentication, interactive and non-interactive sessions, `scp` uploads, port
-  forwarding, capture-only mode and persistent host keys.
+  authentication, interactive and non-interactive sessions, `scp` uploads, SFTP, input for
+  commands, port forwarding, capture-only mode and persistent host keys.
 - **Telnet honeypot:** option negotiation, logins, echo, line editing and byte 255.
 - **FTP honeypot** with the standard library's `ftplib`: logins, passive transfers,
   uploads and their limit, the anonymous root, active mode and `SITE` attacks.
@@ -158,6 +163,11 @@ Real sockets on loopback:
   Elasticsearch. They cover logins and their recording, queries and per-source
   data, created accounts, file, command and module attacks, ransom notes, prepared
   statements, transactions, `COPY`, TLS and clients speaking the wrong protocol.
+- **Files written by commands** and database statements on every honeypot with a simulated
+  system or files.
+- **Malware collection:** the analysis process and what it may still do, processes that
+  fail, hang, answer nonsense or need too much memory, and the collector with its limits,
+  duplicates, retention, restarts and shutdown.
 - **Command line:** every command, its output and its exit codes.
 
 ### Security tests (`tests/security`)
@@ -168,6 +178,8 @@ Real sockets on loopback:
 - **Output escaping:** terminal escape sequences, line breaks, Unicode line
   separators and bidirectional overrides in attacker input must not reach the
   console, text logs, JSON Lines or command output unescaped.
+- **Samples:** the patterns of the analysis are part of the ReDoS tests, and addresses in
+  samples are never resolved or contacted.
 - **No outbound activity:** requests carrying SSRF, RFI, proxy and JNDI payloads must
   cause no name resolution and no outbound connection. The same holds for network
   commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP, VNC,
@@ -185,8 +197,10 @@ These run `python -m honeypot run` as a separate process with a real configurati
 4. check the results through the JSON Lines file and the `sessions` and `events`
    commands.
 
-A second test runs Telnet, SSH and DNS the same way. It logs in, runs commands and
-sends a query, and checks that host keys were written to the configured directory.
+A second test runs Telnet, SSH and DNS the same way. It logs in, runs commands and sends a
+query, and checks that host keys were written to the configured directory. A third runs SSH
+with malware collection and a YARA rule of the operator, uploads files, and checks them with
+the `samples` commands.
 
 ## Writing tests
 
@@ -196,6 +210,11 @@ sends a query, and checks that host keys were written to the configured director
   - `exchange` to send bytes and read the reply,
   - `wait_for` to poll a condition,
   - `make_event`.
+- `RunningPlugin` in `tests/integration/conftest.py` checks after every test that the
+  content a honeypot handed over matches the size and hash in its event, unless the event
+  says it was truncated.
+- Samples for tests are built in `tests/samples.py`. They look like malware to the rules,
+  but do nothing. Do not add real malware.
 - Use port `0` and read the bound port from the listener, so that tests never
   collide.
 - Stop the engine before inspecting a `RecordingSink`. Stopping drains the pipeline,

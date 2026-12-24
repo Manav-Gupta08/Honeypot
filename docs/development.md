@@ -39,7 +39,7 @@ builds and smoke-tests the container image.
 
 ```
 src/honeypot/
-  common/          errors, text escaping, time helpers
+  common/          errors, text escaping, time and output helpers
   config/          configuration models and loader
   telemetry/       event schema, pipeline, enrichers, sinks
   storage/         SQLite schema and access
@@ -47,6 +47,9 @@ src/honeypot/
   network/         TCP/UDP listeners, limits, TLS, framed streams
   plugins/         plugin contract, NetworkHoneypot, registry
   core/            engine, health, logging setup
+  collection/      collector, quarantine, sample index and commands
+  malware_analysis/  static analysis and the process it runs in
+    rules/         built-in YARA rules
   deception/auth.py  credential rules and login recording
   deception/web/   detection rules, form parsing
     http/          HTTP honeypot plugin, server, profiles
@@ -101,6 +104,7 @@ Runtime dependencies are deliberately few:
 | h11 | Strict HTTP/1.1 parsing without I/O, so the honeypot controls every response byte |
 | asyncssh | The SSH protocol: key exchange, encryption and authentication. |
 | cryptography | TLS certificates that honeypots generate for themselves. asyncssh depends on it as well. |
+| yara-x | YARA rules, and parsers for ELF and PE files written in Rust. Used only by malware collection and the `samples` commands. |
 
 Everything else comes from the standard library: asyncio, ssl, sqlite3,
 xml.etree.ElementTree (after DOCTYPE and entity declarations are rejected), and
@@ -122,6 +126,15 @@ To add or upgrade a dependency, edit `pyproject.toml` and run `uv lock`. Commit
 - Every value received from the network is untrusted. Bound it, validate it, and
   escape it before display.
 - Log operational problems. Record attacker activity as events.
+
+## Adding a YARA rule
+
+Built-in rules are in `src/honeypot/malware_analysis/rules/`. A rule needs a `description`,
+a `severity` and a `category` in its metadata, and a `family` only if it asks for several
+strings that belong together. Write rules from public descriptions, not from copied rule
+sets, whose licences differ. Add a sample that matches to `test_rules_match` in
+`tests/unit/test_scanner.py`, made of the few strings the rule needs, and check that
+`test_harmless_files_match_nothing` still passes. Never add real malware to the repository.
 
 ## Releasing
 
