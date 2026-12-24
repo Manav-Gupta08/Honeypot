@@ -43,6 +43,11 @@ MAX_DEPTH = 3
 MAX_SCRIPT_LINES = 256
 MAX_HISTORY = 1000
 MAX_GLOB_MATCHES = 1024
+MAX_REPORTED_FILES = 64
+"""Most files reported at once that were written on one filesystem."""
+
+# Changing a password rewrites these. The command that did it says more than the file.
+_ACCOUNT_FILES = frozenset({"/etc/passwd", "/etc/shadow", "/etc/group", "/etc/gshadow"})
 
 DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 _ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]{0,63})=")
@@ -178,6 +183,7 @@ class Shell:
         client_address: str = "",
         environment: dict[str, str] | None = None,
         on_command: Callable[[CommandRecord], None] | None = None,
+        on_file: Callable[[str, bytes], None] | None = None,
         max_bytes: int = 8 * 1024 * 1024,
         max_files: int = 2000,
         filesystem: VirtualFilesystem | None = None,
@@ -198,6 +204,9 @@ class Shell:
         self._commands = COMMANDS
         self._missing = MISSING_COMMANDS
         self._on_command = on_command
+        self._on_file = on_file
+        self.defers_files = False
+        """Whether files are only reported when asked for, not after each :meth:`execute`."""
         self.account = self._account(username)
         if filesystem is None:
             self.fs = profile.filesystem.clone(uid=self.account.uid)
@@ -208,6 +217,7 @@ class Shell:
             # Shells of one connection share a filesystem, as processes of one host do.
             self.fs = filesystem
             self.fs.uid = self.account.uid
+        self._filesystems = [self.fs] if host is None else [self.fs, host.filesystem]
         self.home = self.account.home
         self.cwd = self.home if self.fs.is_dir(self.home) else "/"
         self.random = random.Random()
@@ -330,6 +340,7 @@ class Shell:
             self.fs.uid = uid
             self.fs.bytes_written = 0
             self.fs.nodes_created = 0
+            self.fs.take_written()
 
     def group_name(self) -> str:
         return (
@@ -378,11 +389,25 @@ class Shell:
             self._run_top(command)
         return self._result()
 
-    def execute(self, command: str) -> tuple[bytes, int]:
+    def execute(self, command: str, stdin: bytes = b"") -> tuple[bytes, int]:
         """Run a command that was passed without a terminal, as ``ssh host cmd`` does."""
         self._reset_line()
-        self._run_top(command)
+        self._run_top(command, stdin)
+        if not self.defers_files:
+            self.report_files()
         return bytes(self._terminal), self.status
+
+    def report_files(self) -> None:
+        """Pass the files written since the last call to ``on_file``.
+
+        Whoever feeds a shell line by line calls this at the end, when files that were
+        written piece by piece are complete.
+        """
+        for filesystem in self._filesystems:
+            for path, data in filesystem.take_written()[:MAX_REPORTED_FILES]:
+                known = not data or data == self.profile.binary or path in _ACCOUNT_FILES
+                if not known and self._on_file is not None:
+                    self._on_file(path, data)
 
     def _reset_line(self) -> None:
         self._terminal = bytearray()
@@ -401,10 +426,10 @@ class Shell:
         self.history.append(command)
         del self.history[:-MAX_HISTORY]
 
-    def _run_top(self, command: str) -> None:
+    def _run_top(self, command: str, stdin: bytes = b"") -> None:
         cwd = self.cwd
         try:
-            self.run(command, stdout=self._terminal, stderr=self._terminal, depth=0)
+            self.run(command, stdout=self._terminal, stderr=self._terminal, stdin=stdin, depth=0)
         except ExitShell as exit_:
             self.status = exit_.status
             self.exited = True
