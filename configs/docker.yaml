@@ -25,6 +25,15 @@ telemetry:
     - type: sqlite
       path: /var/lib/honeypot/honeypot.db
 
+# Set enabled to true to keep and examine the files attackers send. The volume then holds
+# malware, in a form that cannot be run. See docs/malware-collection.md.
+collection:
+  enabled: false
+  directory: /var/lib/honeypot/quarantine
+  analysis:
+    # The analysis shares the memory limit of the container with the honeypots.
+    memory_mb: 256
+
 honeypots:
   - plugin: http
     name: web

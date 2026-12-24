@@ -47,6 +47,29 @@ telemetry:
     - type: sqlite
       path: ../var/honeypot.db
 
+# Keeps the files that attackers send and examines them without ever running them. This puts
+# malware on your disk, in a form that cannot be run: read docs/malware-collection.md first.
+collection:
+  enabled: false
+  # The quarantine: an index and one encoded file for each sample.
+  directory: ../var/quarantine
+  # Larger files are not collected, only their name, size and hash are recorded.
+  max_sample_bytes: 33554432          # 32 MiB
+  # Once one of these limits is reached, new files are analysed but not stored.
+  max_samples: 10000
+  max_total_bytes: 1073741824         # 1 GiB
+  max_bytes_per_source: 67108864      # 64 MiB
+  min_free_bytes: 536870912           # 512 MiB
+  # Content older than this is deleted; hashes and reports are kept. Default: never.
+  # retention_days: 90
+  analysis:
+    enabled: true
+    timeout_seconds: 30
+    memory_mb: 512
+    # Your own YARA rules: files, or directories searched for .yar and .yara files.
+    # rules:
+    #   - rules/
+
 # Made-up values that you planted somewhere, for example in a document or a password
 # store. When any honeypot sees one in use, it records a canary.triggered event.
 # canary_tokens:
