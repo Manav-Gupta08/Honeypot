@@ -34,6 +34,11 @@ collection:
     # The analysis shares the memory limit of the container with the honeypots.
     memory_mb: 256
 
+# Only used if you list services under providers. The container should not be able to
+# connect to any: use them on another machine, as docs/deployment.md describes.
+threat_intelligence:
+  database: /var/lib/honeypot/intelligence.db
+
 honeypots:
   - plugin: http
     name: web

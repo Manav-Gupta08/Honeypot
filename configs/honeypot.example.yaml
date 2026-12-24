@@ -80,6 +80,58 @@ collection:
 #     value: files.corp.example.com
 #     kind: hostname
 
+# How `honeypot investigations` groups and scores recorded sessions. It has no effect on a
+# running sensor. See docs/investigations.md.
+investigations:
+  # Sessions of one address belong to one visit if no longer pause than this is between them.
+  burst_seconds: 300
+  # Longest time between two sessions that anything else links, such as the same file.
+  window_hours: 24
+  # A value that more source addresses than this have in common links no two addresses.
+  max_shared_sources: 20
+  # Fewer logins than this are not reported as repeated logins or password guessing.
+  min_login_attempts: 5
+  # Points for single behaviours, from 0 to 100, instead of the usual ones.
+  # weights:
+  #   reconnaissance: 0
+  #   canary-use: 60
+
+# Services that `honeypot investigations show --enrich` and `honeypot intelligence` may use.
+# A running sensor contacts none of them, and none is used unless it is listed here. Read
+# docs/threat-intelligence.md before enabling one: a lookup tells the service what you saw.
+threat_intelligence:
+  # Answers, downloaded indicators and the number of requests made.
+  database: ../var/intelligence.db
+  # Services are not asked again about the same indicator within this time.
+  cache_hours: 24
+  # Text that no indicator sent or exported may contain, and address ranges. List your own
+  # domains and public addresses.
+  # withhold:
+  #   - example.com
+  #   - 192.0.2.0/24
+  # providers:
+  #   # Asked about single indicators, of the types listed under share: ip, domain, url or
+  #   # sha256. Files are never sent, only their hashes.
+  #   - type: virustotal
+  #     api_key_env: VIRUSTOTAL_API_KEY       # or api_key_file: /path/to/file
+  #     share: [sha256]
+  #   - type: abuseipdb
+  #     api_key_env: ABUSEIPDB_API_KEY
+  #     share: [ip]
+  #   - type: greynoise
+  #     api_key_env: GREYNOISE_API_KEY
+  #     share: [ip]
+  #   # Downloaded with `honeypot intelligence update` and compared here. Nothing is sent.
+  #   - type: otx
+  #     api_key_env: OTX_API_KEY
+  #   - type: misp
+  #     url: https://misp.example.com
+  #     api_key_env: MISP_API_KEY
+  #   - type: taxii
+  #     url: https://taxii.example.com/api1/collections/<id>/
+  #     username: honeypot
+  #     secret_env: TAXII_PASSWORD
+
 honeypots:
   # A default nginx welcome page. The smallest possible web footprint.
   - plugin: http                  # required: plugin id (see `honeypot plugins list`)
