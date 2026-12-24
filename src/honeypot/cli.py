@@ -14,21 +14,23 @@ from pathlib import Path
 from typing import Any
 
 from honeypot import __version__
+from honeypot.analysis.commands import add_parser as add_investigations_parser
 from honeypot.collection.commands import DEFAULT_QUARANTINE
 from honeypot.collection.commands import add_parser as add_samples_parser
 from honeypot.common.errors import ConfigurationError, HoneypotError, StorageError
 from honeypot.common.output import positive_int, print_table
 from honeypot.common.text import escape_control
 from honeypot.config.loader import load_config, parse_config
-from honeypot.config.models import AppConfig, LoggingConfig, SqliteSinkConfig
+from honeypot.config.models import AppConfig, LoggingConfig
 from honeypot.core.engine import Engine
 from honeypot.core.health import check_status_file
 from honeypot.core.logsetup import configure_logging
 from honeypot.malware_analysis.scanner import compile_rules
 from honeypot.plugins.registry import PluginRegistry, create_registry
-from honeypot.storage.sqlite import SqliteStore
+from honeypot.storage.options import DEFAULT_DATABASE, add_database_arguments, open_store
 from honeypot.telemetry.events import EventType
 from honeypot.telemetry.sinks.console import summarize
+from honeypot.threat_intelligence.commands import add_parser as add_intelligence_parser
 
 logger = logging.getLogger("honeypot.cli")
 
@@ -36,7 +38,6 @@ EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
 DEFAULT_DATA_DIR = Path("var")
-DEFAULT_DATABASE = DEFAULT_DATA_DIR / "honeypot.db"
 
 
 class UsageError(Exception):
@@ -91,13 +92,13 @@ def build_parser() -> argparse.ArgumentParser:
     sessions = commands.add_parser("sessions", help="browse recorded sessions")
     session_commands = sessions.add_subparsers(dest="sessions_command", required=True)
     session_list = session_commands.add_parser("list", help="list recent sessions")
-    _add_database_arguments(session_list)
+    add_database_arguments(session_list)
     session_list.add_argument("--limit", type=positive_int, default=50)
     session_list.add_argument("--honeypot", help="filter by plugin id or instance name")
     session_list.add_argument("--source-ip", help="filter by source address")
     session_list.set_defaults(handler=command_sessions_list)
     session_show = session_commands.add_parser("show", help="show the timeline of a session")
-    _add_database_arguments(session_show)
+    add_database_arguments(session_show)
     session_show.add_argument("session_id", help="session id or a unique prefix of one")
     session_show.add_argument("--limit", type=positive_int, default=1000)
     session_show.set_defaults(handler=command_sessions_show)
@@ -105,7 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
     events = commands.add_parser("events", help="browse recorded events")
     event_commands = events.add_subparsers(dest="events_command", required=True)
     event_list = event_commands.add_parser("list", help="list recent events")
-    _add_database_arguments(event_list)
+    add_database_arguments(event_list)
     event_list.add_argument("--type", choices=[item.value for item in EventType])
     event_list.add_argument("--source-ip", help="filter by source address")
     event_list.add_argument("--limit", type=positive_int, default=100)
@@ -113,6 +114,8 @@ def build_parser() -> argparse.ArgumentParser:
     event_list.set_defaults(handler=command_events_list)
 
     add_samples_parser(commands)
+    add_investigations_parser(commands)
+    add_intelligence_parser(commands)
 
     health = commands.add_parser("health", help="check a running engine through its status file")
     health.add_argument("--status-file", type=Path, required=True)
@@ -298,7 +301,7 @@ def command_config_validate(args: argparse.Namespace) -> int:
 
 
 def command_sessions_list(args: argparse.Namespace) -> int:
-    store = _open_store(args)
+    store = open_store(args)
     try:
         sessions = store.list_sessions(
             limit=args.limit, honeypot=args.honeypot, source_ip=args.source_ip
@@ -321,7 +324,7 @@ def command_sessions_list(args: argparse.Namespace) -> int:
 
 
 def command_sessions_show(args: argparse.Namespace) -> int:
-    store = _open_store(args)
+    store = open_store(args)
     try:
         session = store.get_session(args.session_id)
         if session is None:
@@ -345,7 +348,7 @@ def command_sessions_show(args: argparse.Namespace) -> int:
 
 
 def command_events_list(args: argparse.Namespace) -> int:
-    store = _open_store(args)
+    store = open_store(args)
     try:
         events = store.list_events(
             event_type=EventType(args.type) if args.type else None,
@@ -371,27 +374,3 @@ def command_health(args: argparse.Namespace) -> int:
     result = check_status_file(args.status_file, max_age_seconds=args.max_age)
     print(result.message)
     return EXIT_OK if result.ok else EXIT_FAILURE
-
-
-def _add_database_arguments(parser: argparse.ArgumentParser) -> None:
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--database", type=Path, help=f"SQLite database (default: {DEFAULT_DATABASE})"
-    )
-    group.add_argument(
-        "-c", "--config", type=Path, help="use the SQLite sink of this configuration file"
-    )
-
-
-def _open_store(args: argparse.Namespace) -> SqliteStore:
-    if args.config is not None:
-        config = load_config(args.config)
-        paths = [sink.path for sink in config.telemetry.sinks if isinstance(sink, SqliteSinkConfig)]
-        if not paths:
-            raise ConfigurationError(f"{args.config} does not configure a SQLite sink")
-        path = paths[0]
-    else:
-        path = args.database or DEFAULT_DATABASE
-    store = SqliteStore(path)
-    store.open_for_reading()
-    return store
