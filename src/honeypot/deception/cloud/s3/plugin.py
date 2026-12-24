@@ -231,6 +231,7 @@ class S3Server(HTTPServer):
                 "content_type": content_type,
                 "truncated": truncated,
             },
+            content=data if event_type is EventType.FILE_UPLOADED else None,
         )
 
 

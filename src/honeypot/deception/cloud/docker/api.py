@@ -724,6 +724,7 @@ class DockerAPI:
             try:
                 filesystem.mkdir(posixpath.dirname(target), parents=True)
                 filesystem.write(target, item.data, mode=item.mode)
+                filesystem.forget_written(target)  # already recorded above
             except FilesystemError as error:
                 raise DockerError(500, f"{target[:256]}: {error.message.lower()}") from None
         return _empty(200)
@@ -733,6 +734,7 @@ class DockerAPI:
         session.emit(
             event_type,
             {"filename": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+            content=data if event_type is EventType.FILE_UPLOADED else None,
         )
 
     # Images
