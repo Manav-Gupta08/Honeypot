@@ -9,38 +9,38 @@ import ipaddress
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import (
-    AfterValidator,
-    BaseModel,
-    ConfigDict,
-    Field,
-    PrivateAttr,
-    ValidationInfo,
-    field_validator,
-    model_validator,
-)
+from pydantic import Field, PrivateAttr, ValidationInfo, field_validator, model_validator
 
-IDENTIFIER_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,63}$"
+from honeypot.config.base import IDENTIFIER_PATTERN, ResolvedPath, StrictModel
+from honeypot.config.intelligence import InvestigationsConfig, ThreatIntelligenceConfig
+
+__all__ = [
+    "IDENTIFIER_PATTERN",
+    "PLUGIN_ID_PATTERN",
+    "AnalysisConfig",
+    "AppConfig",
+    "CanaryTokenConfig",
+    "CollectionConfig",
+    "ConsoleSinkConfig",
+    "HealthConfig",
+    "HoneypotInstanceConfig",
+    "InvestigationsConfig",
+    "JsonlSinkConfig",
+    "LimitsConfig",
+    "ListenConfig",
+    "LoggingConfig",
+    "ResolvedPath",
+    "RetryConfig",
+    "SensorConfig",
+    "SinkConfig",
+    "SqliteSinkConfig",
+    "StrictModel",
+    "TLSConfig",
+    "TelemetryConfig",
+    "ThreatIntelligenceConfig",
+]
+
 PLUGIN_ID_PATTERN = r"^[a-z][a-z0-9_-]{0,31}$"
-
-
-def _resolve_path(value: Path, info: ValidationInfo) -> Path:
-    value = value.expanduser()
-    if value.is_absolute():
-        return value
-    context = info.context if isinstance(info.context, dict) else {}
-    base_dir = context.get("base_dir")
-    base = Path(base_dir) if base_dir is not None else Path.cwd()
-    return base / value
-
-
-ResolvedPath = Annotated[Path, AfterValidator(_resolve_path)]
-
-
-class StrictModel(BaseModel):
-    """Base for configuration models: unknown keys are errors and values are immutable."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class SensorConfig(StrictModel):
@@ -215,6 +215,8 @@ class AppConfig(StrictModel):
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
     health: HealthConfig = Field(default_factory=HealthConfig)
     collection: CollectionConfig = Field(default_factory=CollectionConfig)
+    investigations: InvestigationsConfig = Field(default_factory=InvestigationsConfig)
+    threat_intelligence: ThreatIntelligenceConfig = Field(default_factory=ThreatIntelligenceConfig)
     canary_tokens: tuple[CanaryTokenConfig, ...] = Field(default=(), max_length=256)
     honeypots: tuple[HoneypotInstanceConfig, ...] = ()
 
