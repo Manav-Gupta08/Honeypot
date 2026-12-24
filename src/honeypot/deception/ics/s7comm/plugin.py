@@ -160,32 +160,31 @@ class S7Connection:
 
     async def _download(self, block: Block) -> None:
         """Fetch a block the client offered. The controller asks for each part."""
-        digest = hashlib.sha256()
-        size = 0
+        content = bytearray()
         more = truncated = False
         try:
             while True:
                 part, more = await self._fetch(block)
-                digest.update(part)
-                size += len(part)
+                content += part
                 if not more:
                     break
-                if size >= self._max_block_bytes:
+                if len(content) >= self._max_block_bytes:
                     truncated = True
                     raise S7FrameError(f"block larger than {self._max_block_bytes} bytes")
         finally:
-            if size:
+            if content:
                 self._session.emit(
                     EventType.FILE_UPLOADED,
                     {
                         "filename": str(block),
-                        "size": size,
-                        "sha256": digest.hexdigest(),
+                        "size": len(content),
+                        "sha256": hashlib.sha256(content).hexdigest(),
                         "content_type": None,
                         "truncated": truncated or more,
                     },
+                    content=content,
                 )
-        self._cpu.store_block(block, size, self._controller)
+        self._cpu.store_block(block, len(content), self._controller)
         await self._ask(Function.DOWNLOAD_ENDED, block)
 
     async def _fetch(self, block: Block) -> tuple[bytes, bool]:

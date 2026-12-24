@@ -127,9 +127,11 @@ class MQTTSession:
 
     # Recording
 
-    def emit(self, event_type: EventType, data: dict[str, object]) -> None:
+    def emit(
+        self, event_type: EventType, data: dict[str, object], content: bytes | None = None
+    ) -> None:
         if not self.session.closed:
-            self.session.emit(event_type, data)
+            self.session.emit(event_type, data, content=content)
 
     def once(self, key: str) -> bool:
         if key in self._once:
@@ -163,6 +165,7 @@ class MQTTSession:
                     "content_type": None,
                     "truncated": False,
                 },
+                payload,
             )
         text = payload[:DETECTION_CHARACTERS].decode("utf-8", "replace")
         for finding in rules.message_findings(topic, text):

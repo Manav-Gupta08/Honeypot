@@ -455,6 +455,7 @@ class DeviceServer(HTTPServer):
                 "content_type": request.header("content-type"),
                 "truncated": request.body_truncated,
             },
+            content=request.body,
         )
 
     def _ping(

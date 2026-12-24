@@ -494,6 +494,7 @@ class CoAPHoneypot(NetworkHoneypot):
                     "content_type": None,
                     "truncated": False,
                 },
+                content=body,
             )
         resource = self._resources.get(path)
         text = f"{query} {body[:DETECTION_CHARACTERS].decode('utf-8', 'replace')}".strip()
