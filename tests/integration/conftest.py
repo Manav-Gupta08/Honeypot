@@ -1,3 +1,4 @@
+import hashlib
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,8 @@ class RunningPlugin:
     engine: Engine
     plugin: NetworkHoneypot
     sink: RecordingSink
+    contents: list[tuple[Event, bytes, str | None]]
+    """What the honeypot handed over to the malware collection."""
 
     def port(self, kind: type[TCPListener | UDPListener] = TCPListener) -> int:
         for listener in self.plugin.listeners:
@@ -37,6 +40,20 @@ class RunningPlugin:
     async def flush(self) -> None:
         """Stop the engine so that every event has been delivered to the sink."""
         await self.engine.stop()
+        self.check_contents()
+
+    def check_contents(self) -> None:
+        """Every file that arrived whole must have been handed over just as it was recorded."""
+        content = {event.event_id: data for event, data, _ in self.contents}
+        for event in self.events(EventType.FILE_UPLOADED):
+            if event.data["size"] and not event.data["truncated"]:
+                data = content[event.event_id]
+                assert len(data) == event.data["size"]
+                assert hashlib.sha256(data).hexdigest() == event.data["sha256"]
+
+    def uploaded(self, tag: str) -> list[tuple[str | None, bytes]]:
+        """Names and content of the files whose event has ``tag``."""
+        return [(name, data) for event, data, name in self.contents if tag in event.tags]
 
     def events(self, event_type: EventType) -> list[Event]:
         return self.sink.of_type(event_type)
@@ -72,7 +89,11 @@ async def start_plugin(tmp_path: Path) -> AsyncIterator[PluginStarter]:
         engines.append(engine)
         started = engine.plugins[0].plugin
         assert isinstance(started, NetworkHoneypot)
-        return RunningPlugin(engine, started, sink)
+        contents: list[tuple[Event, bytes, str | None]] = []
+        sessions = engine._sessions
+        assert sessions is not None
+        sessions.collect = lambda event, data, name: contents.append((event, data, name))
+        return RunningPlugin(engine, started, sink, contents)
 
     yield start
     for engine in engines:
