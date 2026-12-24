@@ -2,7 +2,7 @@
 
 Each TCP connection gets one :class:`SSHConnectionState`, which asyncssh sees as the
 connection's ``SSHServer`` object. It records every authentication attempt, runs the
-shell for sessions, receives files sent with ``scp`` and refuses (and records) port
+shell for sessions, receives files sent with ``scp`` or SFTP and refuses (and records) port
 forwarding requests.
 """
 
@@ -18,7 +18,8 @@ from honeypot.deception.auth import is_allowed, record_login
 from honeypot.deception.remote.common import open_shell
 from honeypot.deception.remote.ssh._compat import asyncssh
 from honeypot.deception.remote.ssh.settings import SSHSettings
-from honeypot.deception.shell import Shell
+from honeypot.deception.remote.ssh.sftp import VirtualSFTPServer
+from honeypot.deception.shell import Shell, reads_input
 from honeypot.deception.system import FilesystemError, SystemProfile, VirtualFilesystem
 from honeypot.sessions.manager import Session
 from honeypot.telemetry.events import EventType
@@ -44,6 +45,9 @@ class SSHConnectionState(asyncssh.SSHServer):
         self.connection: asyncssh.SSHServerConnection | None = None
         self.username: str | None = None
         self.filesystem: VirtualFilesystem | None = None
+        self.shell: Shell | None = None
+        """The shell opened last. Those of one connection share their files."""
+        self.sftp_servers: list[VirtualSFTPServer] = []
         self.tasks: set[asyncio.Task[Any]] = set()
         self._failures = 0
         self._keys: set[tuple[str, str]] = set()
@@ -87,6 +91,10 @@ class SSHConnectionState(asyncssh.SSHServer):
         for task in tasks:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
+        for server in self.sftp_servers:
+            server.finish()
+        if self.shell is not None:
+            self.shell.report_files()
 
     # Authentication
 
@@ -211,7 +219,16 @@ class SSHConnectionState(asyncssh.SSHServer):
                 await self._receive_scp(process, command, target)
                 return
             shell = self._shell(process, interactive=False)
-            output, status = shell.execute(command)
+            if process.term_type is None and reads_input(command):
+                content, details = await self._read_input(process.stdin)
+                output, status = shell.execute(command, content)
+                # What the command wrote to a file unchanged is recorded with that file.
+                if content and not self.session.closed and not shell.fs.wrote(content):
+                    self.session.emit(
+                        EventType.FILE_UPLOADED, details, tags=["ssh:input"], content=content
+                    )
+            else:
+                output, status = shell.execute(command)
             process.stdout.write(output.decode("utf-8", "surrogateescape"))
             process.exit(status)
             return
@@ -219,6 +236,43 @@ class SSHConnectionState(asyncssh.SSHServer):
             await self._interactive(process)
         else:
             await self._batch(process)
+
+    async def _read_input(
+        self, reader: "asyncssh.SSHReader[str]"
+    ) -> tuple[bytes, dict[str, object]]:
+        """What a client sends to a command, as in ``ssh host 'cat > file' < file``.
+
+        Returns the part within ``max_upload_bytes``, and a description of all of it.
+        """
+        limit = self.settings.max_upload_bytes
+        digest = hashlib.sha256()
+        received = 0
+        kept = bytearray()
+        while text := await reader.read(65_536):
+            chunk = _encode(text)
+            digest.update(chunk)
+            received += len(chunk)
+            kept += chunk[: max(0, limit - len(kept))]
+        return bytes(kept), {
+            "size": received,
+            "sha256": digest.hexdigest(),
+            "truncated": received > limit,
+        }
+
+    def sftp_server(self, channel: "asyncssh.SSHServerChannel[bytes]") -> VirtualSFTPServer:
+        def open_files() -> tuple[VirtualFilesystem, str]:
+            shell = self._open_shell(interactive=False, environment={})
+            return shell.fs, shell.home
+
+        server = VirtualSFTPServer(
+            channel,
+            profile=self.profile,
+            filesystem=open_files,
+            session=self.session,
+            max_upload_bytes=self.settings.max_upload_bytes,
+        )
+        self.sftp_servers.append(server)
+        return server
 
     def _shell(self, process: asyncssh.SSHServerProcess[Any], *, interactive: bool) -> Shell:
         source = self.session.source
@@ -230,6 +284,9 @@ class SSHConnectionState(asyncssh.SSHServer):
         if interactive:
             environment["SSH_TTY"] = "/dev/pts/0"
             environment["TERM"] = process.term_type or "xterm"
+        return self._open_shell(interactive=interactive, environment=environment)
+
+    def _open_shell(self, *, interactive: bool, environment: dict[str, str]) -> Shell:
         shell = open_shell(
             self.profile,
             self.settings,
@@ -239,7 +296,10 @@ class SSHConnectionState(asyncssh.SSHServer):
             environment=environment,
             filesystem=self.filesystem,
         )
+        # A loader may write a file with many commands, so files are reported at the end.
+        shell.defers_files = True
         self.filesystem = shell.fs
+        self.shell = shell
         return shell
 
     async def _interactive(self, process: asyncssh.SSHServerProcess[Any]) -> None:
@@ -288,9 +348,7 @@ class SSHConnectionState(asyncssh.SSHServer):
         self, process: asyncssh.SSHServerProcess[Any], command: str, target: str
     ) -> None:
         """Act as the receiving end of ``scp`` and record every file sent."""
-        # Switch this session to bytes, as asyncssh itself does for SFTP sessions.
-        process.channel.set_encoding(None)
-        process._encoding = None
+        _use_bytes(process)
         shell = self._shell(process, interactive=False)
         fs = shell.fs
         if not self.session.closed:
@@ -375,11 +433,19 @@ class SSHConnectionState(asyncssh.SSHServer):
                     "truncated": truncated or bool(remaining),
                 },
                 tags=["ssh:scp"],
+                content=kept,
             )
         if not remaining and not truncated:
             with contextlib.suppress(FilesystemError):
                 fs.write(path, bytes(kept), mode=mode & 0o777)
+                fs.forget_written(path)  # already recorded above
         return not remaining
+
+
+def _use_bytes(process: asyncssh.SSHServerProcess[Any]) -> None:
+    """Switch a session to bytes, as asyncssh itself does for SFTP sessions."""
+    process.channel.set_encoding(None)
+    process._encoding = None
 
 
 def _set_echo(process: asyncssh.SSHServerProcess[Any], echo: bool) -> None:

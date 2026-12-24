@@ -75,8 +75,8 @@ class SSHHoneypot(NetworkHoneypot):
         version="0.1.0",
         description=(
             "SSH server that presents itself as OpenSSH, records password and public key "
-            "logins, and provides a simulated shell, command execution and SCP uploads "
-            "when logins are allowed."
+            "logins, and provides a simulated shell, command execution, SCP uploads and "
+            "SFTP when logins are allowed."
         ),
         category=PluginCategory.NETWORK,
         protocols=(ProtocolSpec(name="ssh", transport=Transport.TCP, default_port=2222),),
@@ -127,6 +127,7 @@ class SSHHoneypot(NetworkHoneypot):
             allow_scp=False,
             allow_pty=True,
             process_factory=self._process,
+            sftp_factory=self._sftp,
             encoding="utf-8",
             errors="surrogateescape",
             line_editor=True,
@@ -150,6 +151,13 @@ class SSHHoneypot(NetworkHoneypot):
         finally:
             _current.reset(token)
             await state.finish()
+
+    @staticmethod
+    def _sftp(channel: "asyncssh.SSHServerChannel[bytes]") -> asyncssh.SFTPServer:
+        owner = getattr(channel.get_connection(), "_owner", None)
+        if not isinstance(owner, SSHConnectionState):
+            raise RuntimeError("SFTP session without a connection")
+        return owner.sftp_server(channel)
 
     @staticmethod
     async def _process(process: "asyncssh.SSHServerProcess[Any]") -> None:

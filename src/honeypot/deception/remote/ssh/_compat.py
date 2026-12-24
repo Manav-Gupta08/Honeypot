@@ -10,5 +10,6 @@ import warnings
 with warnings.catch_warnings():
     warnings.filterwarnings("ignore", message=r".*DSA.*deprecated", category=Warning)
     import asyncssh
+    from asyncssh.sftp import SFTPServerHandler
 
-__all__ = ["asyncssh"]
+__all__ = ["SFTPServerHandler", "asyncssh"]
