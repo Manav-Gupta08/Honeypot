@@ -154,7 +154,7 @@ No code from these projects is used in Honeypot.
 | Cloud and containers | Not listed | Not listed | Not listed | Not listed | Not listed | Not compared | Cloud metadata, S3, Docker and Kubernetes with made-up credentials that are recognised when used, simulated containers and escape detection | Container registries, dashboards and build servers |
 | Malware capture | Downloads | Strong | No | No | No | Via components | Quarantine for the files every honeypot receives, static analysis and YARA rules; addresses in download commands are not fetched | Dynamic analysis in isolation |
 | Common event schema | Own | Own | Own | Own | Own | Normalised in the pipeline | Yes | Yes |
-| Cross-protocol correlation | No | No | No | No | No | Through dashboards | No | Phase 10 |
+| Cross-protocol correlation | No | No | No | No | No | Through dashboards | Sessions of every protocol linked with reasons and a confidence, behaviours, ATT&CK techniques and explained scores | Across sensors (phase 12) |
 | Plugin model | Commands and outputs | Modules | Protocol modules | Modules | Capabilities | Containers | Validated plugins with entry points | Plus isolation |
 | Distributed deployment | External | External | External | External | External | Built in | No | Phase 12 |
 
@@ -167,8 +167,8 @@ No code from these projects is used in Honeypot.
    health and telemetry are shared. A new protocol inherits them and is held to the
    same security bar.
 3. **Explainable classification.** Findings carry a rule id, a confidence level and
-   evidence. The intelligence layer is planned to keep this property: every score
-   must trace back to observations.
+   evidence. Investigations keep this property: every link between sessions has its
+   reasons, and every point of a score traces back to recorded events.
 4. **Light footprint.** A single sensor needs Python and SQLite, not a search cluster.
    Larger deployments can add backends through the sink interface.
 5. **Security of the honeypot itself.** Nothing an attacker sends is executed or fetched,

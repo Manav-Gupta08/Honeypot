@@ -32,7 +32,7 @@ protocol-aware behaviour and pass protocol and integration tests.
 | 7 | Industrial control systems | Done |
 | 8 | Cloud and infrastructure deception | Done |
 | 9 | Malware collection and static analysis | Done |
-| 10 | Behaviour analysis and threat intelligence | Planned |
+| 10 | Behaviour analysis and threat intelligence | Done |
 | 11 | Dashboard and investigation management | Planned |
 | 12 | Distributed deployment | Planned |
 | 13 | High-interaction environments | Planned |
@@ -178,10 +178,24 @@ protocol-aware behaviour and pass protocol and integration tests.
 - [x] `honeypot samples` commands
 - [ ] Dynamic analysis in a separate, isolated system (depends on phase 13)
 
+### Phase 10: behaviour analysis and threat intelligence
+
+- [x] Investigations: sessions of every protocol linked by what they share, with reasons and
+      a confidence, and never by an address alone
+- [x] Behaviours, from reconnaissance and password guessing to command sequences, use of
+      stolen credentials and tampering with devices
+- [x] Mapping to MITRE ATT&CK for enterprise and industrial control systems, with observed
+      and suspected techniques kept apart
+- [x] Scores that list each factor and the events behind it, with adjustable weights
+- [x] Lookups at VirusTotal, AbuseIPDB and GreyNoise, limited to what the operator shares
+- [x] Feeds from AlienVault OTX, MISP and TAXII 2.1 servers, compared locally
+- [x] Cached answers, and limits of the services kept across runs
+- [x] Export as STIX 2.1
+- [x] `honeypot investigations` and `honeypot intelligence` commands
+- [ ] Publishing to MISP and TAXII servers
+
 ### Later phases
 
-- [ ] Phase 10: behaviour analysis, cross-protocol correlation, MITRE ATT&CK
-      mapping, threat intelligence enrichment, risk scoring with evidence
 - [ ] Phase 11: management API with authentication, role-based access control and
       audit logging; dashboard and investigation workflow
 - [ ] Phase 12: sensor-to-collector event forwarding, central management,
