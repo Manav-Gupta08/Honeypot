@@ -28,10 +28,12 @@ class EngineStatus:
     plugins: tuple[PluginStatus, ...]
     pipeline: dict[str, Any]
     active_sessions: int
+    collection: dict[str, Any] | None = None
+    """State of the malware collection, if it is enabled."""
     updated_at: datetime = field(default_factory=utc_now)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        record: dict[str, Any] = {
             "state": self.state,
             "healthy": self.healthy,
             "updated_at": format_timestamp(self.updated_at),
@@ -49,6 +51,9 @@ class EngineStatus:
                 for plugin in self.plugins
             ],
         }
+        if self.collection is not None:
+            record["collection"] = self.collection
+        return record
 
 
 def write_status_file(path: Path, status: EngineStatus) -> None:

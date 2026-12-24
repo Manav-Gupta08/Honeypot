@@ -1,10 +1,11 @@
 """The engine wires configuration, telemetry, sessions and plugins together.
 
-Startup order: sinks and the event pipeline, the session manager, then plugins in
-dependency order. A plugin that fails to start is recorded as failed and its
-dependents are skipped; the engine keeps running as long as at least one plugin
-is serving. Shutdown runs in reverse: plugins stop (closing their sessions), any
-remaining sessions are closed, and the pipeline drains before sinks close.
+Startup order: sinks and the event pipeline, the malware collection if enabled, the
+session manager, then plugins in dependency order. A plugin that fails to start is
+recorded as failed and its dependents are skipped; the engine keeps running as long as at
+least one plugin is serving. Shutdown runs in reverse: plugins stop (closing their
+sessions), any remaining sessions are closed, collected files are stored, and the pipeline
+drains before sinks close.
 """
 
 import asyncio
@@ -14,6 +15,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from enum import StrEnum
 
+from honeypot.collection.collector import Collector
 from honeypot.common.errors import HoneypotError
 from honeypot.config.models import AppConfig
 from honeypot.core.health import EngineStatus, PluginStatus, write_status_file
@@ -62,6 +64,7 @@ class Engine:
         self.registry = registry
         self._sinks = list(sinks) if sinks is not None else None
         self._pipeline: EventPipeline | None = None
+        self._collector: Collector | None = None
         self._sessions: SessionManager | None = None
         self._runtimes: list[PluginRuntime] = []
         self._health_task: asyncio.Task[None] | None = None
@@ -116,7 +119,22 @@ class Engine:
             Canary(name=token.name, kind=token.kind, value=token.value)
             for token in self.config.canary_tokens
         )
-        self._sessions = SessionManager(self.config.sensor.id, pipeline.emit, canaries)
+        self._collector = None
+        if self.config.collection.enabled:
+            collector = Collector(self.config.collection, pipeline.emit)
+            try:
+                await collector.start()
+            except BaseException:
+                await pipeline.stop()
+                self._state = "stopped"
+                raise
+            self._collector = collector
+        self._sessions = SessionManager(
+            self.config.sensor.id,
+            pipeline.emit,
+            canaries,
+            self._collector.submit if self._collector is not None else None,
+        )
         self._runtimes = [PluginRuntime(planned=item) for item in plan]
         for runtime in self._runtimes:
             await self._start_plugin(runtime)
@@ -155,6 +173,8 @@ class Engine:
             if remaining:
                 logger.warning("closed %d session(s) left open by plugins", remaining)
         await self._publish_status()
+        if self._collector is not None:
+            await self._collector.stop()
         if self._pipeline is not None:
             await self._pipeline.stop()
             stats = self._pipeline.stats
@@ -194,12 +214,15 @@ class Engine:
             pipeline_stats["running"] = self._pipeline.running
             if self._state == "running" and not self._pipeline.running:
                 healthy = False
+        if self._collector is not None and self._state == "running":
+            healthy = healthy and self._collector.running
         return EngineStatus(
             state=self._state,
             healthy=healthy,
             plugins=tuple(statuses),
             pipeline=pipeline_stats,
             active_sessions=self._sessions.active_count if self._sessions else 0,
+            collection=self._collector.status() if self._collector is not None else None,
         )
 
     async def _start_plugin(self, runtime: PluginRuntime) -> None:
@@ -256,7 +279,9 @@ class Engine:
                     for plugin in status.plugins
                     if plugin.health not in ("healthy", "degraded")
                 ]
-                logger.warning("engine is unhealthy: %s", ", ".join(problems) or "pipeline")
+                logger.warning(
+                    "engine is unhealthy: %s", ", ".join(problems) or "pipeline or collection"
+                )
 
     async def _publish_status(self) -> EngineStatus:
         status = await self.status()
