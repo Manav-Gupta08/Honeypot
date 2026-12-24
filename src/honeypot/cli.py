@@ -14,13 +14,17 @@ from pathlib import Path
 from typing import Any
 
 from honeypot import __version__
+from honeypot.collection.commands import DEFAULT_QUARANTINE
+from honeypot.collection.commands import add_parser as add_samples_parser
 from honeypot.common.errors import ConfigurationError, HoneypotError, StorageError
+from honeypot.common.output import positive_int, print_table
 from honeypot.common.text import escape_control
 from honeypot.config.loader import load_config, parse_config
 from honeypot.config.models import AppConfig, LoggingConfig, SqliteSinkConfig
 from honeypot.core.engine import Engine
 from honeypot.core.health import check_status_file
 from honeypot.core.logsetup import configure_logging
+from honeypot.malware_analysis.scanner import compile_rules
 from honeypot.plugins.registry import PluginRegistry, create_registry
 from honeypot.storage.sqlite import SqliteStore
 from honeypot.telemetry.events import EventType
@@ -60,6 +64,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="listen address when running a single plugin without --config",
     )
     run.add_argument(
+        "--collect",
+        action="store_true",
+        help=f"keep the files attackers send in {DEFAULT_QUARANTINE} and analyse them "
+        "(with --config, set it there)",
+    )
+    run.add_argument(
         "--log-level", choices=("DEBUG", "INFO", "WARNING", "ERROR"), help="override the log level"
     )
     run.set_defaults(handler=command_run)
@@ -82,14 +92,14 @@ def build_parser() -> argparse.ArgumentParser:
     session_commands = sessions.add_subparsers(dest="sessions_command", required=True)
     session_list = session_commands.add_parser("list", help="list recent sessions")
     _add_database_arguments(session_list)
-    session_list.add_argument("--limit", type=_positive_int, default=50)
+    session_list.add_argument("--limit", type=positive_int, default=50)
     session_list.add_argument("--honeypot", help="filter by plugin id or instance name")
     session_list.add_argument("--source-ip", help="filter by source address")
     session_list.set_defaults(handler=command_sessions_list)
     session_show = session_commands.add_parser("show", help="show the timeline of a session")
     _add_database_arguments(session_show)
     session_show.add_argument("session_id", help="session id or a unique prefix of one")
-    session_show.add_argument("--limit", type=_positive_int, default=1000)
+    session_show.add_argument("--limit", type=positive_int, default=1000)
     session_show.set_defaults(handler=command_sessions_show)
 
     events = commands.add_parser("events", help="browse recorded events")
@@ -98,9 +108,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_database_arguments(event_list)
     event_list.add_argument("--type", choices=[item.value for item in EventType])
     event_list.add_argument("--source-ip", help="filter by source address")
-    event_list.add_argument("--limit", type=_positive_int, default=100)
+    event_list.add_argument("--limit", type=positive_int, default=100)
     event_list.add_argument("--json", action="store_true", help="print one JSON object per line")
     event_list.set_defaults(handler=command_events_list)
+
+    add_samples_parser(commands)
 
     health = commands.add_parser("health", help="check a running engine through its status file")
     health.add_argument("--status-file", type=Path, required=True)
@@ -139,6 +151,8 @@ def _run_config(args: argparse.Namespace, registry: PluginRegistry) -> AppConfig
     if args.config is not None:
         if args.listen is not None:
             raise UsageError("--listen cannot be combined with --config")
+        if args.collect:
+            raise UsageError("--collect cannot be combined with --config")
         config = load_config(args.config)
         if not args.names:
             return config
@@ -180,6 +194,7 @@ def _run_config(args: argparse.Namespace, registry: PluginRegistry) -> AppConfig
                 {"type": "sqlite", "path": str(DEFAULT_DATABASE)},
             ]
         },
+        "collection": {"enabled": args.collect, "directory": str(DEFAULT_QUARANTINE)},
         "honeypots": [{"plugin": name, "listen": listen} for name in dict.fromkeys(args.names)],
     }
     return parse_config(data, base_dir=Path.cwd())
@@ -243,7 +258,7 @@ def command_plugins_list(args: argparse.Namespace) -> int:
                 metadata.name,
             ]
         )
-    _print_table(["ID", "VERSION", "CATEGORY", "PROTOCOLS", "LEVELS", "NAME"], rows)
+    print_table(["ID", "VERSION", "CATEGORY", "PROTOCOLS", "LEVELS", "NAME"], rows)
     for name, error in sorted(registry.load_errors.items()):
         print(f"unavailable: {escape_control(name)}: {escape_control(error)}")
     return EXIT_OK
@@ -272,6 +287,8 @@ def command_config_validate(args: argparse.Namespace) -> int:
     config = load_config(args.path)
     registry = create_registry()
     plan = registry.plan(config.enabled_honeypots(), base_dir=config.base_dir)
+    if config.collection.enabled and config.collection.analysis.enabled:
+        compile_rules(config.collection.analysis.rules)
     disabled = len(config.honeypots) - len(plan)
     print(
         f"{args.path}: valid ({len(plan)} enabled honeypot instance(s)"
@@ -299,7 +316,7 @@ def command_sessions_list(args: argparse.Namespace) -> int:
         ]
         for session in sessions
     ]
-    _print_table(["SESSION", "STARTED", "INSTANCE", "SOURCE", "EVENTS", "END"], rows)
+    print_table(["SESSION", "STARTED", "INSTANCE", "SOURCE", "EVENTS", "END"], rows)
     return EXIT_OK
 
 
@@ -378,26 +395,3 @@ def _open_store(args: argparse.Namespace) -> SqliteStore:
     store = SqliteStore(path)
     store.open_for_reading()
     return store
-
-
-def _positive_int(value: str) -> int:
-    number = int(value)
-    if number < 1:
-        raise argparse.ArgumentTypeError("must be a positive integer")
-    return number
-
-
-def _print_table(headers: list[str], rows: list[list[str]]) -> None:
-    cleaned = [[escape_control(str(cell)) for cell in row] for row in rows]
-    widths = [len(header) for header in headers]
-    for row in cleaned:
-        widths = [max(width, len(cell)) for width, cell in zip(widths, row, strict=True)]
-    print(
-        "  ".join(
-            header.ljust(width) for header, width in zip(headers, widths, strict=True)
-        ).rstrip()
-    )
-    for row in cleaned:
-        print(
-            "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
-        )
