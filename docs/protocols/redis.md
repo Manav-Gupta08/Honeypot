@@ -3,7 +3,8 @@
 The `redis` plugin is a Redis 5.0 server without a password, the kind that bots scan
 for to plant SSH keys, cron jobs and web shells, or to load a malicious module through
 replication. It keeps strings, lists, hashes and sets in memory, records every command,
-and recognises those attacks. Nothing is ever written to disk, run or sent anywhere.
+and recognises those attacks. Nothing is run or sent anywhere, and the files it is asked to
+write do not exist outside its answers.
 
 | Property | Value |
 |---|---|
@@ -11,7 +12,7 @@ and recognises those attacks. Nothing is ever written to disk, run or sent anywh
 | Protocol | `redis` over TCP, default port 6379 |
 | Interaction levels | 2 (simulated application state) |
 | Outbound network | none: replication and `MIGRATE` connect to nothing |
-| Events | `database.query`, `authentication.attempt`, `authentication.success`, `exploit.attempt`, `service.enumerated`, `protocol.violation`, plus the session and connection events |
+| Events | `database.query`, `file.uploaded`, `authentication.attempt`, `authentication.success`, `exploit.attempt`, `service.enumerated`, `protocol.violation`, plus the session and connection events |
 
 ## Settings
 
@@ -76,6 +77,11 @@ and recognises those attacks. Nothing is ever written to disk, run or sent anywh
   is the command line, quoted so that `redis-cli` would accept it back, `operation`
   is the command name and `database` the selected database number. Tags tell what
   the command did, such as `database:write` or `database:configuration`.
+- **Dump files.** When `SAVE` or `BGSAVE` would write to a location the client changed, the
+  values with several lines are recorded as one `file.uploaded` event tagged
+  `database:file-access`, with the path of the dump. That is the cron job, SSH key or web
+  shell the attacker wants to plant. The [malware collection](../malware-collection.md)
+  keeps its content if it is enabled.
 
 ### Detection rules
 

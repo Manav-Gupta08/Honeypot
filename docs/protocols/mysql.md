@@ -12,7 +12,7 @@ commands, backdoor accounts and ransom notes. Nothing touches the host.
 | Protocol | `mysql` over TCP, default port 3306 |
 | Interaction levels | 2 (simulated application state) |
 | Outbound network | none |
-| Events | `database.query`, `authentication.attempt`, `authentication.success`, `client.identified`, `exploit.attempt`, `service.enumerated`, `protocol.violation`, plus the session and connection events |
+| Events | `database.query`, `file.uploaded`, `authentication.attempt`, `authentication.success`, `client.identified`, `exploit.attempt`, `service.enumerated`, `protocol.violation`, plus the session and connection events |
 
 ## Settings
 
@@ -102,6 +102,11 @@ tables.
   statement, its `operation` (such as `SELECT` or `CREATE USER`), the current
   `database` and, for a failed statement, the `error`. Tags tell what it did, such as
   `database:write` or `database:file-access`.
+- **Written files.** What `INTO OUTFILE` and `INTO DUMPFILE` write is recorded as a
+  `file.uploaded` event tagged `database:file-access`, with path, size and hash, also when
+  the server refuses to write there. This is how attackers place libraries with functions of
+  their own. The [malware collection](../malware-collection.md) keeps the content if it is
+  enabled.
 
 ### Logins
 

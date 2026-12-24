@@ -14,7 +14,7 @@ touches the host.
 | Protocol | `postgresql` over TCP, default port 5432 |
 | Interaction levels | 2 (simulated application state) |
 | Outbound network | none |
-| Events | `database.query`, `authentication.attempt`, `authentication.success`, `client.identified`, `exploit.attempt`, `service.enumerated`, `protocol.violation`, plus the session and connection events |
+| Events | `database.query`, `file.uploaded`, `authentication.attempt`, `authentication.success`, `client.identified`, `exploit.attempt`, `service.enumerated`, `protocol.violation`, plus the session and connection events |
 
 ## Settings
 
@@ -107,6 +107,10 @@ By default, the `shop` database holds `customers`, `orders` and `users` tables w
   statement, its `operation` (such as `SELECT` or `COPY`), the current `database`
   and, for a failed statement, the `error` as `ERROR <SQLSTATE>: <message>`. Tags
   tell what it did, such as `database:execution` or `database:file-access`.
+- **Written files.** What `COPY ... TO` a file and `lo_export` write is recorded as a
+  `file.uploaded` event tagged `database:file-access`, with path, size and hash, also when
+  the role lacks the right to write files. The [malware
+  collection](../malware-collection.md) keeps the content if it is enabled.
 
 ### Logins
 
