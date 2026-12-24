@@ -156,6 +156,16 @@ All notable changes to this project are documented in this file. The format foll
 - `honeypot samples` commands to list, show, export, delete, rescan and analyse files.
   Samples that contain each other or share imports, indicators or a source are shown as
   related.
+- `honeypot investigations` commands that group recorded sessions of every protocol by what
+  they share, give the reasons and the confidence for it, recognise behaviours, map them to
+  MITRE ATT&CK 20.2, and score each investigation with an explanation of every point.
+- Threat intelligence, off by default: lookups at VirusTotal, AbuseIPDB and GreyNoise, and
+  feeds from AlienVault OTX, MISP and TAXII 2.1 servers, with cached answers, limits that
+  are kept across runs, and rules for what may be sent. Only the new `honeypot intelligence`
+  commands and `honeypot investigations show --enrich` connect to services, never the
+  sensor.
+- Export of investigations as STIX 2.1 bundles.
+- The configuration sections `investigations` and `threat_intelligence`.
 - Event schema 1.5: the `sample.collected` event. Events of versions 1.0 to 1.4 are still
   read.
 - SFTP in the SSH honeypot, which current versions of `scp` use, on the simulated

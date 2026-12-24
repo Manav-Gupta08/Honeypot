@@ -67,22 +67,31 @@ These properties are enforced in code and covered by automated tests.
   are random, made for each source address and valid nowhere else. The cloud metadata
   honeypot never asks the metadata service of the machine it runs on.
 - **No outbound activity.** Request contents never cause name resolution or outbound
-  connections. URLs, hosts and JNDI expressions in requests are only recorded.
-  `wget`, `curl` and the other network commands of the simulated shell only pretend.
-  FTP active mode and SSH port forwarding are refused, the SMTP honeypot never
-  delivers, relays or bounces a message (even as an open relay), the DNS honeypot never
-  forwards a query, Redis replication and `MIGRATE` connect to nothing, and SMB
-  paths that name other hosts are served from the local decoy shares. An RDP routing
-  token that names another server is only recorded. The MQTT honeypot never delivers
-  a message to any connection but the one that sent it, so it cannot relay commands
-  between bots, and the CoAP honeypot refuses to act as a proxy.
-  UPnP port mappings forward nothing, and event callbacks are never contacted. The
+  connections. URLs, hosts and JNDI expressions in requests are only recorded. `wget`,
+  `curl` and the other network commands of the simulated shell only pretend. FTP active mode
+  and SSH port forwarding are refused, the SMTP honeypot never delivers, relays or bounces a
+  message (even as an open relay), the DNS honeypot never forwards a query, Redis
+  replication and `MIGRATE` connect to nothing, and SMB paths that name other hosts are
+  served from the local decoy shares. An RDP routing token that names another server is only
+  recorded. The MQTT honeypot never delivers a message to any connection but the one that
+  sent it, so it cannot relay commands between bots, and the CoAP honeypot refuses to act as
+  a proxy. UPnP port mappings forward nothing, and event callbacks are never contacted. The
   industrial honeypots do not act as a gateway or router to other devices, and the BACnet
-  honeypot sends no broadcasts and refuses to manage them.
-  Commands injected into the device web interface run in the simulated shell, and
-  changed DNS servers are only shown. The Docker honeypot pulls no images and fetches no
-  build contexts, and the Kubernetes honeypot calls no webhooks. Plugins must declare outbound network needs in their metadata,
-  and none of the built-in plugins does.
+  honeypot sends no broadcasts and refuses to manage them. Commands injected into the device
+  web interface run in the simulated shell, and changed DNS servers are only shown. The
+  Docker honeypot pulls no images and fetches no build contexts, and the Kubernetes honeypot
+  calls no webhooks. Plugins must declare outbound network needs in their metadata, and none
+  of the built-in plugins does. The engine and the honeypots do not use the code
+  that talks to threat intelligence services.
+- **Threat intelligence is asked only by you.** Only `honeypot intelligence update` and
+  `lookup`, and `honeypot investigations show --enrich`, connect to services, and only to
+  those that the configuration lists. No type of indicator is sent to a service unless you
+  allow it for that service. Private addresses and host names, URLs with credentials, canary
+  tokens from the configuration, addresses of the sensor and what you list under `withhold`
+  are never sent. Files, commands, passwords and events are not sent at all, and nothing is
+  reported or published. Connections use verified HTTPS and follow no redirects. Keys are
+  read from the environment or a file, and never appear in output. See [threat
+  intelligence](docs/threat-intelligence.md).
 - **Uploads are not stored unless you ask for it.** Malware collection is off by default.
   Without it, an uploaded file is recorded as its SHA-256 hash, size and name, an HTTP
   request keeps a bounded preview of its body, and an email message keeps its headers, a
@@ -101,9 +110,9 @@ These properties are enforced in code and covered by automated tests.
   a process of its own for each file, which gives up the right to open files and sockets, to
   start processes and to write to disk before it looks at the content, and has limits on
   memory and time. Its report is validated like input from outside. Archives are opened in
-  memory with limits on depth, number and size. Samples, hashes and reports are not sent to
-  anyone. `honeypot samples export` is the only way to get the original file back, and it
-  never makes it executable.
+  memory with limits on depth, number and size. The sensor sends samples, hashes and reports
+  to nobody, and only hashes can be looked up, if you ask for it. `honeypot samples export`
+  is the only way to get the original file back, and it never makes it executable.
 - **Bounded resources.** Each listener enforces limits on:
   - total connections,
   - connections per source,
@@ -181,10 +190,14 @@ The code cannot enforce everything. When deploying:
    samples only on a machine made for examining them. Files may contain personal data stolen
    elsewhere. Run the sensor as an unprivileged user: one of the limits on the analysis does
    not apply to root. See [malware collection](docs/malware-collection.md#safety).
-9. **Plant only made-up values.** Canary tokens, decoy buckets, secrets and startup scripts
-   are shown to attackers. Never put a real credential into them, never mount a real
-   Docker socket into the honeypot's container, and do not redirect the metadata address of
-   a real cloud instance to the honeypot.
+9. **Decide what to share.** Every lookup tells a service what you saw. Use threat
+   intelligence on another machine than the sensor, so that the sensor needs no outbound
+   connections, list your own public addresses and domains under `withhold`, and read an
+   exported investigation before you pass it on.
+10. **Plant only made-up values.** Canary tokens, decoy buckets, secrets and startup scripts
+    are shown to attackers. Never put a real credential into them, never mount a real
+    Docker socket into the honeypot's container, and do not redirect the metadata address of
+    a real cloud instance to the honeypot.
 
 ## Known limitations
 
@@ -192,6 +205,9 @@ The code cannot enforce everything. When deploying:
   system call filter: it could still read what it has open and use processor time until it
   is stopped. The deployment guide adds those barriers around the whole sensor.
 - Collected files are analysed but not run, so what a program does is not observed.
+- Investigations and their scores order what was recorded. They are made by rules that can
+  be wrong in both directions, and prove neither who attacked nor that an attack would have
+  succeeded.
 - Interaction level 4 (isolated real environment) is not implemented yet. Plugins
   that execute untrusted code are only accepted at level 4.
 - There is no management API yet, so authentication, role-based access control and

@@ -12,8 +12,9 @@ means writing protocol behaviour, not infrastructure.
 > SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
 > device web interfaces, Modbus, S7comm, BACnet, cloud metadata, S3, Docker, Kubernetes,
 > MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested, and so
-> is the collection and static analysis of the files attackers send.
-> Further protocols, analytics, a dashboard and distributed deployment are planned;
+> are the collection and static analysis of the files attackers send, and the analysis of
+> what was recorded.
+> Further protocols, a dashboard and distributed deployment are planned;
 > see the [roadmap](docs/roadmap.md). Only features described as implemented below
 > exist.
 
@@ -143,15 +144,23 @@ means writing protocol behaviour, not infrastructure.
   analysed without running it, in a locked-down process of its own: file type, ELF and PE
   details, what archives contain, addresses and wallets, and 47 YARA rules plus your own.
   The report gives a verdict with the evidence for it, and shows which samples are related.
+- **Investigations.** Recorded sessions of every protocol that belong together are put into
+  one investigation, with the reasons and how sure they are. It names over 20 behaviours,
+  from password guessing to the use of stolen credentials, maps them to MITRE ATT&CK, and
+  has a score whose every point is explained by recorded events.
+- **Threat intelligence**, off by default. Commands can compare an investigation with feeds
+  from AlienVault OTX, MISP and TAXII servers, and ask VirusTotal, AbuseIPDB and GreyNoise
+  about what you allow to be shared. Answers are cached and limits of the services kept.
+  Investigations can be exported as STIX 2.1. A running sensor contacts no service.
 - **Command-line interface** to run honeypots, validate configuration, inspect
-  plugins, browse recorded sessions, events and samples, and check health.
+  plugins, browse recorded sessions, events, samples and investigations, and check health.
 - **Container image** that runs as a non-root user on a read-only filesystem.
 
-Nothing an attacker sends is executed, fetched or resolved. Unless you turn on malware
-collection, no file they send is stored either: uploads are recorded as a hash and a short
-preview, and files sent over SSH, FTP or SMB are kept in memory until the connection ends.
-The database and cloud honeypots keep their data in memory: scripts, programs, libraries and
-container images they are asked to run are recorded and never run.
+Nothing an attacker sends is executed, fetched or resolved by a honeypot. Unless you turn on
+malware collection, no file they send is stored either: uploads are recorded as a hash and a
+short preview, and files sent over SSH, FTP or SMB are kept in memory until the connection
+ends. The database and cloud honeypots keep their data in memory: scripts, programs,
+libraries and container images they are asked to run are recorded and never run.
 
 ## Quick start
 
@@ -171,6 +180,7 @@ terminal:
 $ curl -s 'http://127.0.0.1:8080/?id=1%27%20OR%20%271%27=%271' > /dev/null
 $ uv run honeypot events list --limit 5
 $ uv run honeypot sessions list
+$ uv run honeypot investigations list
 ```
 
 To serve a WordPress site instead, or to run several honeypots, use a configuration
@@ -210,6 +220,12 @@ untrusted network.
 | `honeypot sessions list [--honeypot NAME] [--source-ip IP]` | List recorded sessions |
 | `honeypot sessions show SESSION_ID` | Show the timeline of one session (an id prefix is enough) |
 | `honeypot events list [--type TYPE] [--source-ip IP] [--json]` | List recorded events |
+| `honeypot investigations list [--since PERIOD] [--min-score N] [--json]` | Group sessions of the last 24 hours, or another period, into scored investigations |
+| `honeypot investigations show ID [--enrich]` | Explain an investigation, and with `--enrich` ask threat intelligence services about it |
+| `honeypot investigations export ID FILE [--tlp LEVEL]` | Write an investigation as a STIX 2.1 bundle |
+| `honeypot intelligence status --config FILE` | List the configured threat intelligence services and their use |
+| `honeypot intelligence update --config FILE [FEED...]` | Download new indicators from the feeds |
+| `honeypot intelligence lookup --config FILE INDICATOR` | Ask about an address, domain, URL or SHA-256 hash |
 | `honeypot samples list [--verdict VERDICT] [--type TYPE] [--json]` | List collected files |
 | `honeypot samples show SHA256` | Show the analysis of a file, where it came from and related ones (a hash prefix is enough) |
 | `honeypot samples export SHA256 FILE` | Write the original content of a sample to a file |
@@ -218,9 +234,9 @@ untrusted network.
 | `honeypot samples analyze FILE...` | Analyse any files without collecting them |
 | `honeypot health --status-file FILE` | Exit 0 if the engine is running and healthy |
 
-The `sessions` and `events` commands read the SQLite database given by `--database`,
-or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` success,
-`1` runtime failure, `2` invalid usage or configuration.
+The `sessions`, `events` and `investigations` commands read the SQLite database given by
+`--database`, or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0`
+success, `1` runtime failure, `2` invalid usage or configuration.
 
 ## Documentation
 
@@ -253,6 +269,8 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [Kubernetes honeypot](docs/protocols/kubernetes.md) | The API server, the kubelet, pods and access |
 | [Canary tokens](docs/canary-tokens.md) | Planting made-up values and recognising stolen ones |
 | [Malware collection](docs/malware-collection.md) | The quarantine, static analysis, YARA rules and working with samples |
+| [Investigations](docs/investigations.md) | Which sessions belong together, behaviours, scores and ATT&CK techniques |
+| [Threat intelligence](docs/threat-intelligence.md) | Services and feeds, what is sent to them, and STIX export |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
