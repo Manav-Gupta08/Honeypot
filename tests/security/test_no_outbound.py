@@ -3,6 +3,8 @@
 import asyncio
 import json
 import socket
+import subprocess
+import sys
 import uuid
 from pathlib import Path
 from typing import Any
@@ -510,3 +512,14 @@ async def test_addresses_in_samples_are_left_alone(
     await harness.collector.stop()
     assert result.data["indicators"]
     assert contacted == []
+
+
+def test_the_engine_and_honeypots_do_not_use_threat_intelligence() -> None:
+    """Only the commands that work on recorded events can reach a service."""
+    program = (
+        "import sys, honeypot.core.engine, honeypot.plugins.registry as r; "
+        "r.create_registry(include_entry_points=False); "
+        "print([n for n in sys.modules if n.startswith('honeypot.threat_intelligence')])"
+    )
+    result = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True)
+    assert result.stdout == "[]\n", result.stderr

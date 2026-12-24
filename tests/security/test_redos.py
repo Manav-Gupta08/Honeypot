@@ -12,6 +12,8 @@ from typing import Any
 
 import pytest
 
+from honeypot.analysis import classification as analysis_classification
+from honeypot.analysis import shell as analysis_shell
 from honeypot.collection import quarantine
 from honeypot.deception.cloud import common as cloud_common
 from honeypot.deception.cloud import containers as cloud_containers
@@ -56,6 +58,8 @@ from honeypot.malware_analysis import analyzer as malware_analyzer
 from honeypot.malware_analysis import identify as malware_identify
 from honeypot.malware_analysis import indicators as malware_indicators
 from honeypot.sessions import canary
+from honeypot.threat_intelligence import model as intelligence_model
+from honeypot.threat_intelligence import patterns as intelligence_patterns
 
 LENGTH = 20_000
 BUDGET_SECONDS = 0.5
@@ -155,6 +159,10 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         malware_identify,
         malware_indicators,
         quarantine,
+        analysis_classification,
+        analysis_shell,
+        intelligence_model,
+        intelligence_patterns,
     )
     for module in modules:
         for attribute, value in vars(module).items():
