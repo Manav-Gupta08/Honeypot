@@ -256,7 +256,7 @@ file does not hold up the session.
 The `jsonl` sink writes one event per line in exactly this format, encoded as ASCII:
 non-ASCII characters are escaped as `\uXXXX`. Each line is a complete JSON document,
 so the file can be read with `jq`, shipped by a log forwarder, or loaded into any
-analytics platform.
+analytics platform. `honeypot investigations` reads the SQLite storage, not this file.
 
 ## SQLite storage
 
@@ -268,7 +268,9 @@ The `sqlite` sink keeps two tables.
   `source_ip`, `source_port`, `destination_ip` and `destination_port`,
 - `data` and `tags` are stored as JSON text.
 
-Indexes cover session, type, source address and time.
+Indexes cover session, type, source address and time. The
+[investigations](investigations.md) commands work on these events, and store nothing in the
+database.
 
 **`sessions`** holds one row per session, maintained from `session.started` and
 `session.ended` events:

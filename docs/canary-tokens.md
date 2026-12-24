@@ -90,7 +90,8 @@ event that contains it:
 | `related_event_id` | The event that contains the token |
 
 If `issued_to` differs from `source`, a stolen credential was passed on, or the attacker
-uses several addresses.
+uses several addresses. `honeypot investigations` links the session that used a token to the
+one that received it. See [investigations](investigations.md).
 
 Each token is reported once per session, and at most 64 tokens per session. Tokens are
 looked for in every event that a honeypot records, so also in passwords, commands, requests,
