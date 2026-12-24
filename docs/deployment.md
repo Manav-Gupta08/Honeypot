@@ -15,6 +15,8 @@ to everything else.
       management access is restricted to trusted addresses.
 - [ ] Event files, the database and the status file are not reachable through any
       decoy service.
+- [ ] If malware collection is on, you may keep such files, and the quarantine is out of
+      reach of shares, ordinary backups and other users.
 - [ ] Captured data has an owner, access controls and a retention period.
 - [ ] `honeypot config validate` passes for the configuration in use.
 - [ ] Health checks are monitored.
@@ -51,6 +53,22 @@ To use your own configuration, mount it read-only over the default one:
 
 Keep every writable path under `/var/lib/honeypot`. Do not mount the Docker socket
 or any host directory other than configuration into the container.
+
+### Malware collection in the container
+
+The image has [malware collection](malware-collection.md) turned off. To use it, set
+`collection.enabled` to `true` in your configuration and keep `directory` under
+`/var/lib/honeypot`, as `configs/docker.yaml` shows. The volume then holds malware, so give
+it the same protection as the rest of the captured data. By default the quarantine takes up
+to 1 GiB.
+
+The analysis runs inside the limits of the container. `configs/docker.yaml` therefore lowers
+`analysis.memory_mb` to 256. To look at samples:
+
+```console
+$ docker compose -f deployment/compose.yaml exec honeypot \
+    honeypot samples list -c /etc/honeypot/honeypot.yaml
+```
 
 ### Published ports
 
@@ -198,6 +216,7 @@ RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
+# Must be "no" for malware collection: its YARA rules are compiled to machine code.
 MemoryDenyWriteExecute=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SystemCallArchitectures=native
@@ -249,14 +268,17 @@ table inet honeypot_egress {
   exits with 0 only if the engine is running, every plugin is healthy or degraded,
   and the file was updated within `--max-age` seconds (default 120). Use it in
   container health checks and external monitoring.
-- The status file also contains per-plugin metrics: active sessions, accepted and
-  refused connections, handler errors, and pipeline counters (accepted, delivered,
-  dropped, failed). A growing `dropped` count means the sinks cannot keep up or the
-  queue is too small.
+- The status file also contains per-plugin metrics: active sessions, accepted and refused
+  connections, handler errors, and pipeline counters (accepted, delivered, dropped, failed).
+  With malware collection on, `collection` has the numbers of collected, new, stored,
+  analysed, failed and dropped files. A growing `dropped` count means the sinks cannot keep
+  up or the queue is too small.
 - With `logging.format: json`, log lines can be shipped as they are.
 
 ## Storage and retention
 
+- The quarantine of the malware collection stops growing at its limits. Set
+  `collection.retention_days` to delete old content, or use `honeypot samples delete`.
 - JSON Lines files only grow. The sink reopens the file for every batch, so
   `logrotate` with `copytruncate` or `create` works without restarting.
 - The SQLite database also grows. To start a new one, stop the sensor and move the

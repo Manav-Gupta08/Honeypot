@@ -14,7 +14,8 @@ Validation checks the whole file:
 
 - every key and value,
 - that each plugin exists,
-- each instance's `settings`, including that the HTTP profile loads.
+- each instance's `settings`, including that the HTTP profile loads,
+- the YARA rules, if malware collection is enabled.
 
 ## General rules
 
@@ -36,6 +37,8 @@ sinks:
 These paths are relative to the current directory. `--listen HOST:PORT` sets the
 address when a single plugin is named. For a plugin with two protocols on the same
 transport, such as SMB or Kubernetes, it sets the address of the first protocol only.
+`--collect` turns on the [malware collection](#collection) with its quarantine in
+`var/quarantine`.
 
 ## Top level
 
@@ -46,6 +49,7 @@ transport, such as SMB or Kubernetes, it sets the address of the first protocol 
 | `logging` | mapping | | See [logging](#logging). |
 | `health` | mapping | | See [health](#health). |
 | `telemetry` | mapping | | See [telemetry](#telemetry). |
+| `collection` | mapping | | Malware collection, off by default. See [collection](#collection). |
 | `canary_tokens` | list | `[]` | Made-up values to recognise in what clients send. See [canary_tokens](#canary_tokens). |
 | `honeypots` | list | `[]` | Honeypot instances. See [honeypots](#honeypots). |
 
@@ -93,6 +97,29 @@ error. Attacker activity is recorded as events (see [telemetry](#telemetry)).
 | `sqlite` | `path` (required) | SQLite database queried by `honeypot sessions` and `honeypot events`. The file is created with mode `0640`. |
 
 Two file sinks may not share a path.
+
+## collection
+
+Keeps the files attackers send and analyses them without running them. Read [malware
+collection](malware-collection.md) before enabling it.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | boolean | `false` | Whether files are collected. |
+| `directory` | path | `quarantine` | Where samples and their index are stored. Created with mode `0700`. |
+| `max_sample_bytes` | integer | `33554432` | Largest file collected, 1 KiB to 1 GiB. Files wait in memory for their analysis, so large values need memory. |
+| `max_samples` | integer | `10000` | Most files stored. |
+| `max_total_bytes` | integer | `1073741824` | Most bytes stored in total. |
+| `max_bytes_per_source` | integer | `67108864` | Most bytes stored of files that one source address was the first to send. |
+| `min_free_bytes` | integer | `536870912` | Nothing is stored if the disk would have less room than this afterwards. |
+| `retention_days` | integer | none | Content that nobody has sent for this many days is deleted. Its hash and report are kept. |
+| `analysis.enabled` | boolean | `true` | Whether collected files are analysed. |
+| `analysis.timeout_seconds` | number | `30` | Longest analysis of one file (1 to 600). |
+| `analysis.memory_mb` | integer | `512` | Most memory the analysis of one file may use, in MiB (128 to 16384). |
+| `analysis.rules` | list of paths | `[]` | YARA rule files, or directories searched for `.yar` and `.yara` files, used besides the built-in rules. At most 256 entries. |
+
+The size of what a honeypot receives is limited by its own settings and by
+`limits.max_bytes_per_session` first.
 
 ## canary_tokens
 

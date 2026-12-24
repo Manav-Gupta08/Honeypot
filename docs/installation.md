@@ -31,6 +31,9 @@ $ .venv/bin/honeypot --version
 pip resolves dependencies within the ranges declared in `pyproject.toml` instead of
 the locked versions.
 
+The wheels of one dependency, YARA-X, need a Linux with glibc 2.28 or newer, or macOS 14 or
+newer. On other systems, pip and uv build it from source, which needs a Rust toolchain.
+
 ## Container image
 
 ```console

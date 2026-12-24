@@ -69,6 +69,22 @@
   cannot read or did not write. Remove them to have new ones generated, or make the
   directory readable by the honeypot's user.
 
+**`YARA-X cannot compile rules here: ...`**
+
+: The system forbids programs to generate machine code, which YARA-X does with its rules.
+  With systemd, set `MemoryDenyWriteExecute=no` for the service. Or turn off
+  `collection.analysis.enabled`, which keeps files without analysing them.
+
+**`invalid YARA rules in FILE`**
+
+: The message shows the place in the rule. Rules that use modules or variables that YARA-X
+  does not have, or `include`, cannot be used. Remove the file or the rule.
+
+**`cannot create quarantine DIR` or `quarantine DIR is not writable`**
+
+: The user that runs the sensor needs a directory it can write to. In the container and
+  under systemd, only directories below `/var/lib/honeypot` are writable.
+
 ## Running
 
 **Connections are closed immediately**
@@ -277,11 +293,30 @@
   than `max_tracked_sources` connect, the least recently seen one is forgotten and
   starts again from the configured data.
 
-**An SSH session closes in the middle of an `scp` upload**
+**An SSH session closes in the middle of an `scp` or SFTP upload**
 
 : The connection reached `limits.max_bytes_per_session`. Raise it for the SSH
   instance to receive larger files. The same applies to SMB uploads; SMB also
   refuses writes beyond `max_upload_bytes` with `STATUS_DISK_FULL`.
+
+**No samples are collected**
+
+: Collection is off unless `collection.enabled` is `true`. Files that attackers download
+  with `wget` or `curl` in the simulated shell never arrive, because the honeypot connects
+  to nothing. Files larger than `collection.max_sample_bytes` are left out. See [what is
+  collected](malware-collection.md#what-is-collected).
+
+**`N sample(s) not kept: ...`**
+
+: The reason follows: a limit of the [quarantine](malware-collection.md#the-quarantine) was
+  reached, or too many files were waiting. The files are still recorded as events. Raise the
+  limit, delete samples or set `retention_days`.
+
+**`cannot analyse sample ...`**
+
+: The analysis took too long, needed too much memory or failed. The sample is kept, with
+  `analysis: failed` in its event. Raise `analysis.timeout_seconds` or `analysis.memory_mb`,
+  then run `honeypot samples rescan`.
 
 ## Inspecting data
 
@@ -290,6 +325,11 @@
 : The `sessions` and `events` commands read `var/honeypot.db` relative to the
   current directory by default. Pass `--database PATH`, or
   `--config FILE` to use the SQLite sink of a configuration.
+
+**`no samples have been collected in DIR`**
+
+: The `samples` commands look in `var/quarantine` below the current directory. Pass
+  `--directory`, or `-c FILE` to use the quarantine of a configuration.
 
 **`database ... has schema version N; this version of Honeypot reads schema version M`**
 
