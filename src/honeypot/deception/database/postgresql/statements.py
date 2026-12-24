@@ -299,6 +299,7 @@ class Executor:
             return Executed(sql, operation(None, sql), Reply(error=error), Classification())
         statement: Statement | None = None
         self.inner = []
+        self.dialect.written = []
         try:
             if words[0] in ("SET", "RESET", "SHOW"):
                 statement, reply = self._settings(sql, tokens, words)
@@ -316,6 +317,7 @@ class Executor:
         name = operation(statement, sql) if statement is not None else operation(None, sql)
         if words[0] in ("SHOW", "RESET"):
             name = words[0]
+        classification.files.extend(self.dialect.written)
         return Executed(sql, name, reply, classification)
 
     def describe(self, sql: str) -> list[ResultColumn] | None:

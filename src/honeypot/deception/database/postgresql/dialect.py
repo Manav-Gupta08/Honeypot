@@ -620,6 +620,8 @@ class PostgreSQLDialect(Dialect):
         self.server = server
         self.source = source
         self.settings_registry = build_settings(server)
+        self.written: list[tuple[str, bytes]] = []
+        """Files the current statement wrote or was refused to write."""
 
     # Errors
 
@@ -852,6 +854,7 @@ class PostgreSQLDialect(Dialect):
 
     def write_file(self, name: str, content: str) -> None:
         path = self.path(name)
+        self.written.append((path, content.encode("utf-8", "surrogateescape")))
         if not path.startswith(("/tmp/", "/var/lib/postgresql/", "/dev/shm/")):  # noqa: S108
             raise SQLError(
                 0, "42501", f'could not open file "{name}" for writing: Permission denied'
@@ -986,6 +989,7 @@ def _lo_export(dialect: PostgreSQLDialect, arguments: list[Any], session: Sessio
         raise SQLError(0, "42704", f"large object {oid} does not exist")
     name = _text(arguments, 1)
     if not dialect.path(name).startswith(("/tmp/", "/var/lib/postgresql/", "/dev/shm/")):  # noqa: S108
+        dialect.written.append((dialect.path(name), _bytes(data)))
         raise SQLError(0, "42501", f'could not create server file "{name}": Permission denied')
     dialect.write_file(name, _bytes(data).decode("utf-8", "surrogateescape"))
     return 1

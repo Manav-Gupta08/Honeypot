@@ -6,7 +6,9 @@ the way MySQL 5.7 answers them. Nothing touches the host: files exist only in th
 source's own copy of the server, and native libraries cannot be loaded.
 """
 
+import contextlib
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -88,6 +90,25 @@ def syntax_error_at(sql: str, position: int) -> SQLError:
     return syntax_error(sql[position:], sql.count("\n", 0, position) + 1)
 
 
+def _file_content(kind: str, rows: Sequence[Sequence[Any]]) -> tuple[str, bytes]:
+    """What ``INTO OUTFILE`` or ``INTO DUMPFILE`` writes, as text and as bytes."""
+    if kind == "dumpfile":
+        values = [value for row in rows for value in row]
+        return "".join(map(to_text, values)), b"".join(map(_to_bytes, values))
+    content = "".join(
+        "\t".join("\\N" if value is None else to_text(value) for value in row) + "\n"
+        for row in rows
+    )
+    return content, content.encode("utf-8", "surrogateescape")
+
+
+def _to_bytes(value: Any) -> bytes:
+    """A value as ``INTO DUMPFILE`` writes it, which keeps binary data as it is."""
+    if isinstance(value, bytes):
+        return value
+    return to_text(value).encode("utf-8", "surrogateescape")
+
+
 def _text_columns(*names: str) -> list[ResultColumn]:
     return columns(*names)
 
@@ -95,6 +116,8 @@ def _text_columns(*names: str) -> list[ResultColumn]:
 class Executor:
     def __init__(self, dialect: MySQLDialect, session: SessionState) -> None:
         self.dialect = dialect
+        self.written: list[tuple[str, bytes]] = []
+        """Files the current statement wrote or was refused to write."""
         self.engine = Engine(dialect)
         self.session = session
         self.server = dialect.server
@@ -143,6 +166,7 @@ class Executor:
             return Executed(sql, operation(None, sql), Reply(error=error), classification)
         classification = classify(statement, sql, prefix="mysql")
         name = operation(statement, sql)
+        self.written = classification.files
         try:
             reply = self.statement(statement, sql)
         except SQLError as exc:
@@ -203,24 +227,24 @@ class Executor:
             self.session.variables[target.lstrip("@").lower()] = value
             return Reply(Result(affected=len(result.rows[:1]), warnings=0 if result.rows else 1))
         if not target.startswith(SECURE_FILE_PRIV) or "/../" in target:
+            # The server refuses this before it runs the query, but the content is worth
+            # keeping: it is usually a library with functions that run commands.
+            with contextlib.suppress(SQLError):
+                rows = self.engine.select(statement, self.session).rows
+                self.written.append((target, _file_content(kind, rows)[1]))
             raise _secure_file_priv()
         if target in self.source.files:
             raise SQLError(1086, "HY000", f"File '{target}' already exists")
         result = self.engine.select(statement, self.session)
-        if kind == "dumpfile":
-            if len(result.rows) > 1:
-                raise SQLError(1172, "42000", "Result consisted of more than one row")
-            content = "".join(to_text(value) for row in result.rows for value in row)
-        else:
-            content = "".join(
-                "\t".join("\\N" if value is None else to_text(value) for value in row) + "\n"
-                for row in result.rows
-            )
+        if kind == "dumpfile" and len(result.rows) > 1:
+            raise SQLError(1172, "42000", "Result consisted of more than one row")
+        content, raw = _file_content(kind, result.rows)
         if not self.dialect.catalog.quota.charge(len(content)):
             raise SQLError(
                 3, "HY000", f"Error writing file '{target}' (Errcode: 28 - No space left on device)"
             )
         self.source.files[target] = content
+        self.written.append((target, raw))
         return Reply(Result(affected=len(result.rows)))
 
     def _load_data(self, statement: LoadData) -> Reply:

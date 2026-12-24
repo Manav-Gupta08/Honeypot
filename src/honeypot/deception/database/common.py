@@ -6,6 +6,7 @@ sees a consistent server. The copies are bounded: the least recently seen source
 forgotten when too many are tracked, and each copy has a storage quota.
 """
 
+import hashlib
 import json
 import re
 from collections import OrderedDict
@@ -122,6 +123,8 @@ class Classification:
     tags: set[str] = field(default_factory=set)
     findings: list[Finding] = field(default_factory=list)
     enumerations: list[Enumeration] = field(default_factory=list)
+    files: list[tuple[str, bytes]] = field(default_factory=list)
+    """Files that the statement wrote on the imitated server, or was refused to write."""
 
     def tag(self, *kinds: str) -> None:
         self.tags.update(f"database:{kind}" for kind in kinds)
@@ -130,6 +133,7 @@ class Classification:
         self.tags |= other.tags
         self.findings.extend(other.findings)
         self.enumerations.extend(other.enumerations)
+        self.files.extend(other.files)
 
 
 # Passwords that hashed logins are checked against, so that a password the client
@@ -270,6 +274,14 @@ def record_query(
                 "related_event_id": related,
             },
         )
+    for name, data in classification.files[:MAX_FINDINGS]:
+        if data:
+            session.emit(
+                EventType.FILE_UPLOADED,
+                {"filename": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+                tags=["database:file-access"],
+                content=data,
+            )
     return event
 
 

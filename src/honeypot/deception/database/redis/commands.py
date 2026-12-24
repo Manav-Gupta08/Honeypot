@@ -1636,12 +1636,13 @@ def _auth(ctx: Context, arguments: list[bytes]) -> Reply:
 # Classification
 
 
-def _payload_values(ctx: Context) -> list[str]:
-    values: list[str] = []
+def _payload_values(ctx: Context) -> list[bytes]:
+    """The values with several lines, which is what makes a dump work as another file."""
+    values: list[bytes] = []
     for key in ctx.keyspace.keys(ctx.client.db):
         entry = ctx.keyspace.lookup(ctx.client.db, key)
         if entry is not None and isinstance(entry.value, bytes) and b"\n" in entry.value:
-            values.append(_text(entry.value).strip())
+            values.append(entry.value)
     return values
 
 
@@ -1686,7 +1687,8 @@ def classify(ctx: Context, name: str, arguments: list[bytes]) -> Classification:
         target = f"{config.get('dir', '').rstrip('/')}/{config.get('dbfilename', '')}"
         if config.get("dir") != "/var/lib/redis" or config.get("dbfilename") != "dump.rdb":
             result.tag("file-access")
-            payload = "\n".join(_payload_values(ctx))
+            values = _payload_values(ctx)
+            payload = "\n".join(_text(value).strip() for value in values)
             result.findings.append(
                 Finding(
                     "redis-file-write",
@@ -1699,6 +1701,7 @@ def classify(ctx: Context, name: str, arguments: list[bytes]) -> Classification:
                     f"{target}\n{payload}" if payload else target,
                 )
             )
+            result.files.append((target, b"\n".join(values)))
     elif name in ("slaveof", "replicaof") and len(arguments) == 3 and arguments[1].lower() != b"no":
         result.findings.append(
             Finding(
