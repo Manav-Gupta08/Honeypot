@@ -322,14 +322,43 @@
 
 **`error: database not found: var/honeypot.db`**
 
-: The `sessions` and `events` commands read `var/honeypot.db` relative to the
-  current directory by default. Pass `--database PATH`, or
+: The `sessions`, `events` and `investigations` commands read `var/honeypot.db` relative to
+  the current directory by default. Pass `--database PATH`, or
   `--config FILE` to use the SQLite sink of a configuration.
 
 **`no samples have been collected in DIR`**
 
 : The `samples` commands look in `var/quarantine` below the current directory. Pass
   `--directory`, or `-c FILE` to use the quarantine of a configuration.
+
+**`honeypot investigations list` shows nothing, or `no investigation ID in this period`**
+
+: The commands look at the last 24 hours unless `--since` says otherwise, for example
+  `--since 7d` or `--since all`.
+
+**Sessions that belong together are in separate investigations, or unrelated ones in one**
+
+: `honeypot investigations show ID` lists the reason for every link. Raise or lower
+  `burst_seconds`, `window_hours` and `max_shared_sources` in the [section
+  `investigations`](configuration.md#investigations), and pass the file with `-c`. Behind a
+  proxy or address translation, every session has the same source address. See [which
+  sessions belong together](investigations.md#which-sessions-belong-together).
+
+**`... was not sent to any service: ...`, or `nothing known; no service may be sent ...`**
+
+: The rules for [what is sent](threat-intelligence.md#what-is-sent-and-what-never-is) kept
+  the value here, or its type is not in the `share` list of any service.
+
+**`the limit of N requests per ... is reached`, or `the service asked for a pause`**
+
+: Wait for the time given, or set `limits` of the service to those of your plan. Answers
+  that are here already are still shown.
+
+**`cannot reach the service: ...`**
+
+: The machine may not connect to it. A firewall that blocks the sensor's outbound traffic
+  blocks these commands too if they run there. [Use another
+  machine](deployment.md#analysing-on-another-machine) rather than opening it.
 
 **`database ... has schema version N; this version of Honeypot reads schema version M`**
 

@@ -18,6 +18,8 @@ to everything else.
 - [ ] If malware collection is on, you may keep such files, and the quarantine is out of
       reach of shares, ordinary backups and other users.
 - [ ] Captured data has an owner, access controls and a retention period.
+- [ ] Threat intelligence, if used, is asked from another machine, and your own addresses
+      and domains are listed under `withhold`.
 - [ ] `honeypot config validate` passes for the configuration in use.
 - [ ] Health checks are monitored.
 
@@ -250,6 +252,51 @@ table inet honeypot_egress {
 }
 ```
 
+## Analysing on another machine
+
+`honeypot investigations` works on the sensor and connects to nothing by default. [Threat
+intelligence](threat-intelligence.md) needs outbound connections, which the sensor should
+not have. Do not open its firewall. Copy the database to a machine that attackers cannot
+reach and that has Honeypot installed.
+
+A database in use cannot be copied like an ordinary file, because recent events are in a
+second one. Let SQLite write a copy:
+
+```console
+# sudo -u honeypot /opt/honeypot/bin/python -c "import sqlite3; \
+    sqlite3.connect('/var/lib/honeypot/honeypot.db').execute( \
+    \"VACUUM INTO '/var/lib/honeypot/copy.db'\")"
+```
+
+In the container, run the same with `docker compose exec`, and fetch the file:
+
+```console
+$ docker compose -f deployment/compose.yaml exec honeypot \
+    python -c "import sqlite3; sqlite3.connect('/var/lib/honeypot/honeypot.db').execute(\"VACUUM INTO '/var/lib/honeypot/copy.db'\")"
+$ docker compose -f deployment/compose.yaml cp honeypot:/var/lib/honeypot/copy.db .
+```
+
+`VACUUM INTO` does not overwrite a file, so delete the last copy first. Have the other
+machine fetch the copy, so that the sensor needs no access to it. The copy holds credentials
+and personal data like the original.
+
+On the other machine, a small configuration is enough:
+
+```yaml
+telemetry:
+  sinks:
+    - type: sqlite
+      path: copy.db
+canary_tokens: []       # the planted tokens of the sensor, so that they are never sent
+threat_intelligence:
+  withhold: []          # your own domains and public addresses
+  providers: []         # the services to use
+```
+
+```console
+$ honeypot investigations list -c analysis.yaml
+```
+
 ## Exposing decoy services
 
 - Bind listeners to the address that should receive attack traffic. `0.0.0.0` means
@@ -283,6 +330,8 @@ table inet honeypot_egress {
   `logrotate` with `copytruncate` or `create` works without restarting.
 - The SQLite database also grows. To start a new one, stop the sensor and move the
   file (with its `-wal` and `-shm` companions) away.
+- The database of threat intelligence keeps a limited number of indicators for each feed,
+  but every answer. Delete it to start again; the count of requests is lost with it.
 - Back up and expire captured data according to your retention policy. It contains
   credentials and personal data.
 
