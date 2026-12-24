@@ -94,7 +94,7 @@ error. Attacker activity is recorded as events (see [telemetry](#telemetry)).
 |---|---|---|
 | `console` | none | One summary line per event on the `honeypot.events` logger. At most one console sink is allowed. |
 | `jsonl` | `path` (required) | One JSON object per line, ASCII only. The file is created with mode `0640`. |
-| `sqlite` | `path` (required) | SQLite database queried by `honeypot sessions` and `honeypot events`. The file is created with mode `0640`. |
+| `sqlite` | `path` (required) | SQLite database queried by `honeypot sessions`, `honeypot events` and `honeypot investigations`. The file is created with mode `0640`. |
 
 Two file sinks may not share a path.
 
@@ -132,6 +132,69 @@ appears in what a client sends to any honeypot, a `canary.triggered` event is re
 | `name` | string | required | Names the token in events. Unique, with the same character rules as `sensor.id`. |
 | `value` | string | required | The text to recognise, 8 to 1024 characters, in upper or lower case. Unique. |
 | `kind` | string | `credential` | `credential`, `url`, `hostname`, `document` or `other`. |
+
+## investigations
+
+How the `honeypot investigations` commands group and score recorded sessions. The sensor
+does not use this section. See [investigations](investigations.md).
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `burst_seconds` | number | `300` | Sessions of one source address with no longer pause between them belong to one visit (1 to 86400). |
+| `window_hours` | number | `24` | Longest time between two sessions that anything else links (up to 8760). |
+| `max_shared_sources` | integer | `20` | What more source addresses than this have in common links no two addresses (2 to 100000). |
+| `min_login_attempts` | integer | `5` | Fewest logins that count as repeated logins or password guessing (2 to 100000). |
+| `weights` | mapping | `{}` | Points for single [behaviours](investigations.md#behaviours) and [factors](investigations.md#the-score), 0 to 100, instead of the usual ones. `0` leaves one out of the score. |
+
+## threat_intelligence
+
+Services that `honeypot intelligence` and `honeypot investigations show --enrich` use. The
+sensor does not use this section. Read [threat intelligence](threat-intelligence.md) before
+listing a service.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `database` | path | `intelligence.db` | Answers, downloaded indicators and the times of requests. Created with mode `0640`, once a command needs it. |
+| `cache_hours` | number | `24` | How long an answer is used before the service is asked again (0 to 8760). |
+| `withhold` | list | `[]` | Text that no indicator sent or exported may contain, such as your own domain, and address ranges such as `192.0.2.0/24`. At most 1000 entries of 3 to 253 characters. |
+| `providers` | list | `[]` | The services, at most 32. |
+
+Every service has these keys:
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `type` | string | required | `virustotal`, `abuseipdb`, `greynoise`, `otx`, `misp` or `taxii`. |
+| `name` | string | the type | Name in output and in the database, unique among the services. Same character rules as `sensor.id`. |
+| `enabled` | boolean | `true` | Whether it is used. |
+| `url` | string | see below | Address of the service. HTTPS, or HTTP for a service on this machine. |
+| `timeout_seconds` | number | `15` | Longest wait for the service (1 to 120). |
+| `ca_file` | path | none | PEM certificates to trust instead of those of the system. |
+| `limits.per_minute`, `limits.per_day`, `limits.per_week` | integer | see below | Most requests in the last minute, 24 hours and 7 days. If you set `limits`, the usual ones no longer apply. |
+
+All but `taxii` need a key, from one of these:
+
+| Key | Type | Description |
+|---|---|---|
+| `api_key_env` | string | Name of the environment variable that holds it. |
+| `api_key_file` | path | File that holds it. |
+
+The rest depends on the type:
+
+| Type | `url` | Limits | Further keys |
+|---|---|---|---|
+| `virustotal` | `https://www.virustotal.com/api/v3` | 4 per minute, 500 per day | `share` (required): types of indicators that may be sent, of `ip`, `domain`, `url` and `sha256` |
+| `abuseipdb` | `https://api.abuseipdb.com/api/v2` | 1,000 per day | `share` (required): only `ip`. `max_age_days` (30): age of the reports that count, up to 365 |
+| `greynoise` | `https://api.greynoise.io/v3/community` | 50 per week | `share` (required): only `ip` |
+| `otx` | `https://otx.alienvault.com` | 60 per minute | those of feeds |
+| `misp` | required | none | those of feeds, and `published` (`true`): whether only published events count |
+| `taxii` | required: the collection | none | those of feeds, `username`, and `secret_env` or `secret_file` with its password or, without `username`, a bearer token |
+
+Feeds have two more keys:
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `max_indicators` | integer | `200000` | Most indicators kept from the feed (up to 5000000). The oldest go first. |
+| `max_age_days` | integer | `90` | How far back the first download goes, and how long an indicator is kept (up to 3650). |
 
 ## honeypots
 
