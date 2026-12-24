@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from honeypot.collection import quarantine
 from honeypot.deception.cloud import common as cloud_common
 from honeypot.deception.cloud import containers as cloud_containers
 from honeypot.deception.cloud.docker import api as docker_api
@@ -51,6 +52,9 @@ from honeypot.deception.system import profile
 from honeypot.deception.web import detection, forms
 from honeypot.deception.web.detection import RequestView, detect
 from honeypot.deception.web.http import server
+from honeypot.malware_analysis import analyzer as malware_analyzer
+from honeypot.malware_analysis import identify as malware_identify
+from honeypot.malware_analysis import indicators as malware_indicators
 from honeypot.sessions import canary
 
 LENGTH = 20_000
@@ -147,6 +151,10 @@ def _patterns() -> dict[str, re.Pattern[Any]]:
         s3_api,
         s3_settings,
         s3_signature,
+        malware_analyzer,
+        malware_identify,
+        malware_indicators,
+        quarantine,
     )
     for module in modules:
         for attribute, value in vars(module).items():

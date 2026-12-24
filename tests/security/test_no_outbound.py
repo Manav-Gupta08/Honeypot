@@ -30,6 +30,8 @@ from honeypot.plugins import NetworkHoneypot
 from honeypot.plugins.registry import create_registry
 from honeypot.telemetry.events import EventType
 from tests.helpers import RecordingSink, exchange
+from tests.integration.test_collector import Harness
+from tests.samples import DROPPER
 
 PROBES = [
     b"GET /?url=http://metadata.attacker.example/latest HTTP/1.1\r\nHost: a\r\n\r\n",
@@ -493,3 +495,18 @@ async def test_remote_and_dns_honeypots_make_no_outbound_connections(
     assert "coap-proxy-request" in rules
     attacks = {event.data["rule_id"] for event in sink.of_type(EventType.EXPLOIT_ATTEMPT)}
     assert {"docker-image-pull", "docker-image-build", "kubernetes-webhook-change"} <= attacks
+
+
+async def test_addresses_in_samples_are_left_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    contacted: list[Any] = []
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **_: contacted.append(a))
+    monkeypatch.setattr(socket.socket, "connect", lambda _, address: contacted.append(address))
+    harness = Harness(tmp_path / "q")
+    await harness.collector.start()
+    harness.submit(DROPPER)
+    (result,) = await harness.results(1)
+    await harness.collector.stop()
+    assert result.data["indicators"]
+    assert contacted == []
