@@ -5,6 +5,7 @@ profile's tree, so changes made by one attacker are invisible to others and
 disappear when the session ends. Quotas bound how much a session can write.
 """
 
+import contextlib
 import posixpath
 import time
 from collections import deque
@@ -145,6 +146,14 @@ class SharedQuota:
         return True
 
 
+@dataclass
+class _WrittenFile:
+    path: str
+    node: Node
+    replaced: list[bytes] = field(default_factory=list)
+    """Earlier content that a later write did away with."""
+
+
 class VirtualFilesystem:
     """A tree of nodes with POSIX-like path semantics.
 
@@ -171,6 +180,10 @@ class VirtualFilesystem:
         """A quota that this filesystem has in common with others, besides its own."""
         self.bytes_written = 0
         self.nodes_created = 0
+        # Files are kept by their node, so that deleting or moving one does not hide it. The
+        # quotas count what was ever written, which bounds the memory this can take.
+        self._written: dict[int, _WrittenFile] = {}
+        self._overwritten: list[tuple[str, bytes]] = []
 
     def clone(self, *, uid: int = 0) -> "VirtualFilesystem":
         """Return an independent copy with fresh quotas for a new session."""
@@ -350,6 +363,7 @@ class VirtualFilesystem:
                     raise FilesystemError("ENOSPC", path)
                 return existing
             self._charge(0, len(data), path)
+            self._note_write(path, cwd, existing, replaces=not append)
             existing.data = existing.data + data if append else data
             existing.reported_size = None
             existing.mtime = time.time()
@@ -361,7 +375,37 @@ class VirtualFilesystem:
         node.mtime = time.time()
         parent.children[name] = node
         parent.mtime = node.mtime
+        self._note_write(path, cwd, node, replaces=False)
         return node
+
+    def _note_write(self, path: str, cwd: str, node: Node, *, replaces: bool) -> None:
+        item = self._written.get(id(node))
+        if item is None:
+            self._written[id(node)] = _WrittenFile(self.absolute(path, cwd), node)
+        elif replaces and node.data:
+            item.replaced.append(node.data)
+
+    def take_written(self) -> list[tuple[str, bytes]]:
+        """The files written since the last call and what was in them, deleted or not."""
+        files = list(self._overwritten)
+        for item in self._written.values():
+            files += [(item.path, data) for data in (*item.replaced, item.node.data)]
+        self._written.clear()
+        self._overwritten.clear()
+        return list(dict.fromkeys(files))
+
+    def wrote(self, data: bytes) -> bool:
+        """Whether :meth:`take_written` would return a file with exactly this content."""
+        return any(content == data for _, content in self._overwritten) or any(
+            data in (*item.replaced, item.node.data) for item in self._written.values()
+        )
+
+    def forget_written(self, path: str) -> None:
+        """Leave what is now in the file at ``path`` out of :meth:`take_written`."""
+        with contextlib.suppress(FilesystemError):
+            item = self._written.pop(id(self.lookup(path)), None)
+            if item is not None:
+                self._overwritten += [(item.path, data) for data in item.replaced]
 
     def mkdir(self, path: str, cwd: str = "/", *, parents: bool = False) -> None:
         if parents:
@@ -392,7 +436,13 @@ class VirtualFilesystem:
         self._check(parent, 0o3, path)
         self._charge(1, len(target), path)
         parent.children[name] = Node(
-            name=name, kind="link", mode=0o777, uid=self.uid, gid=self.uid, target=target
+            name=name,
+            kind="link",
+            mode=0o777,
+            uid=self.uid,
+            gid=self.uid,
+            mtime=time.time(),
+            target=target,
         )
 
     def mknod(self, path: str, device: tuple[int, int], *, mode: int = 0o666, gid: int = 0) -> None:
@@ -403,7 +453,13 @@ class VirtualFilesystem:
         self._check(parent, 0o3, path)
         self._charge(1, 0, path)
         parent.children[name] = Node(
-            name=name, kind="char", mode=mode, uid=self.uid, gid=gid, device=device
+            name=name,
+            kind="char",
+            mode=mode,
+            uid=self.uid,
+            gid=gid,
+            mtime=time.time(),
+            device=device,
         )
 
     def mount(self, source: Node, path: str, cwd: str = "/") -> None:
@@ -436,13 +492,16 @@ class VirtualFilesystem:
         node = self.lookup(path, cwd)
         if not node.is_dir:
             raise FilesystemError("ENOTDIR", path)
-        return VirtualFilesystem(
+        inside = VirtualFilesystem(
             node,
             uid=self.uid,
             max_bytes=max(0, self.max_bytes - self.bytes_written),
             max_new_nodes=max(0, self.max_new_nodes - self.nodes_created),
             shared=self.shared,
         )
+        inside._written = self._written
+        inside._overwritten = self._overwritten
+        return inside
 
     def remove(self, path: str, cwd: str = "/", *, recursive: bool = False) -> None:
         parent, name = self._parent(path, cwd)
@@ -495,6 +554,9 @@ class VirtualFilesystem:
         del source_parent.children[source_name]
         node.name = target_name
         target_parent.children[target_name] = node
+        written = self._written.get(id(node))
+        if written is not None:
+            written.path = self.absolute(destination, cwd)
 
     def copy(self, source: str, destination: str, cwd: str = "/") -> None:
         node = self.lookup(source, cwd)
