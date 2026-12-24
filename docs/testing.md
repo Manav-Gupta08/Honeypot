@@ -27,6 +27,9 @@ Pure logic, without sockets:
 - plugin registry validation and dependency ordering,
 - SQLite storage, migrations and read-only access,
 - health status files,
+- investigations: every link between sessions and what must not link them, behaviours,
+  scores, and that every category in the documentation of the honeypots has a meaning,
+- threat intelligence: what may be sent, limits, cached answers, STIX patterns and bundles,
 - web attack detection (positive and negative cases for each rule family), form,
   multipart and XML-RPC parsing,
 - profile loading, escaping and route matching, for every built-in profile,
@@ -168,6 +171,8 @@ Real sockets on loopback:
 - **Malware collection:** the analysis process and what it may still do, processes that
   fail, hang, answer nonsense or need too much memory, and the collector with its limits,
   duplicates, retention, restarts and shutdown.
+- **Threat intelligence services**, played by a local HTTP server: lookups, feeds in several
+  pages, wrong keys, redirects, pauses, broken and oversized answers.
 - **Command line:** every command, its output and its exit codes.
 
 ### Security tests (`tests/security`)
@@ -185,7 +190,8 @@ Real sockets on loopback:
   commands in the simulated shell, and for SSH, FTP, DNS, mail, SMB, RDP, VNC,
   MQTT, CoAP, UPnP, device web interface, Modbus, S7comm, BACnet and cloud sessions that ask
   for forwarding, active mode, recursion, mail relaying, proxying, callbacks, shares, servers,
-  devices or images elsewhere, or that type, paste or publish commands that fetch URLs.
+  devices or images elsewhere, or that type, paste or publish commands that fetch URLs. The
+  engine and the honeypots do not import the code for threat intelligence.
 
 ### End-to-end tests (`tests/end_to_end`)
 
@@ -200,7 +206,8 @@ These run `python -m honeypot run` as a separate process with a real configurati
 A second test runs Telnet, SSH and DNS the same way. It logs in, runs commands and sends a
 query, and checks that host keys were written to the configured directory. A third runs SSH
 with malware collection and a YARA rule of the operator, uploads files, and checks them with
-the `samples` commands.
+the `samples` commands. A fourth attacks SSH, cloud metadata and S3, using stolen
+credentials, and checks that `investigations` makes one investigation of it.
 
 ## Writing tests
 

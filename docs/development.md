@@ -50,6 +50,9 @@ src/honeypot/
   collection/      collector, quarantine, sample index and commands
   malware_analysis/  static analysis and the process it runs in
     rules/         built-in YARA rules
+  analysis/        links between sessions, behaviours, ATT&CK mapping, scores, commands
+  threat_intelligence/
+                   sharing rules, services, feeds, cache, STIX export and commands
   deception/auth.py  credential rules and login recording
   deception/web/   detection rules, form parsing
     http/          HTTP honeypot plugin, server, profiles
@@ -135,6 +138,15 @@ strings that belong together. Write rules from public descriptions, not from cop
 sets, whose licences differ. Add a sample that matches to `test_rules_match` in
 `tests/unit/test_scanner.py`, made of the few strings the rule needs, and check that
 `test_harmless_files_match_nothing` still passes. Never add real malware to the repository.
+
+## Mapping a new finding
+
+When a honeypot gets a new rule or category, say what it means in
+`src/honeypot/analysis/classification.py`: the behaviour, and the ATT&CK techniques it is an
+instance of or, with a `?`, suggests. A rule needs an entry of its own only if it says more
+than its category. Tests fail for a documented category without a meaning and for a
+technique that is missing in `src/honeypot/analysis/attack.py`. Take names and tactics there
+from the version of ATT&CK that the file states.
 
 ## Releasing
 
