@@ -121,8 +121,8 @@ Files in `multipart/form-data` bodies, and request bodies sent with `PUT`, produ
 - the content type,
 - whether the body was truncated at `max_body_bytes`.
 
-Uploaded content is never written to disk. Uploads are also classified, see
-`upload-*` below.
+Uploaded content is kept only by the [malware collection](../malware-collection.md). Uploads
+are also classified, see `upload-*` below.
 
 ## Detection rules
 

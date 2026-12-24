@@ -11,7 +11,7 @@ for weak passwords, so their login and download commands show up here.
 | Protocol | `telnet` over TCP, default port 2323 |
 | Interaction levels | 2 (credentials are only recorded), 3 (simulated system) |
 | Outbound network | none |
-| Events | `authentication.attempt`, `authentication.success`, `command.executed`, plus the session and connection events |
+| Events | `authentication.attempt`, `authentication.success`, `command.executed`, `file.uploaded`, plus the session and connection events |
 
 To look like a router or camera instead of a server, set `system_profile:
 embedded-linux`.
@@ -36,8 +36,10 @@ embedded-linux`.
   password is not echoed. A refused login is answered with `Login incorrect` after
   `failure_delay_seconds`. After `max_auth_attempts` failures the connection is
   closed. Every attempt is recorded with method `password`.
-- **Shell.** After a successful login the client gets the profile's login message
-  and a prompt such as `root@web01:~#`.
+- **Shell.** After a successful login the client gets the profile's login message and a
+  prompt such as `root@web01:~#`. Files that its commands write are recorded at the end of
+  the connection, see [files that commands
+  write](../simulated-system.md#files-that-commands-write).
 - **Line editing.** The server echoes what is typed and handles backspace, Ctrl-U
   (erase line), Ctrl-C (cancel the line), Ctrl-D on an empty line (log out), and
   arrow keys, which are ignored. Lines end with CR LF, CR NUL or LF. A line keeps at

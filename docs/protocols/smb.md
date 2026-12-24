@@ -70,7 +70,7 @@ The default shares are:
 | `Finance` | Finance department | no | `Budget\budget-draft.csv`, `Invoices\README.txt` |
 
 Each connection gets its own copy of every share. What a client creates, changes or
-deletes lasts until the connection ends and is never written to disk.
+deletes lasts until the connection ends.
 
 ## Behaviour
 
@@ -169,7 +169,7 @@ Reading a file is recorded once per open handle as a `file.downloaded` event, wi
 the file's UNC path, size and SHA-256. A file that was created or changed is
 recorded as a `file.uploaded` event when it is closed, or when its share or the
 connection closes, with the size and SHA-256 of its content at that time. Uploaded
-content is not kept.
+content is kept only by the [malware collection](../malware-collection.md).
 
 ## Events
 
@@ -212,10 +212,11 @@ or not the client goes on.
 
 ## Safety
 
-- Nothing is written to disk or sent anywhere. Share contents come from the
-  configuration, and changes stay in the connection's memory within
-  `max_upload_bytes`, `max_files` and `limits.max_bytes_per_session`. Deleting a file returns its bytes to the budget
-  but not its file count.
+- Nothing is written to disk, except by the [malware collection](../malware-collection.md)
+  if it is enabled, or sent anywhere. Share contents come from the configuration, and
+  changes stay in the connection's memory within `max_upload_bytes`, `max_files` and
+  `limits.max_bytes_per_session`. Deleting a file returns its bytes to the budget but not
+  its file count.
 - RPC binds are recorded and refused, except for the server service, which only
   answers from the configured share list. Nothing is ever executed.
 - Every length and offset in a message is checked before it is used. Messages are

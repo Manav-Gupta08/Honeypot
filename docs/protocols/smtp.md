@@ -95,10 +95,11 @@ argument of `VRFY`. The `location` of their findings is `sender`, `recipient` or
 
 - Nothing is delivered, relayed, bounced or forwarded, with or without `open_relay`,
   and a message that names a URL or host never causes a connection to it.
-- A message is parsed with the Python standard library, within `max_message_bytes`,
-  on a worker thread. Its attachments are hashed, never stored, opened or decoded
-  beyond their transfer encoding. Parsing a malformed message cannot fail the
-  connection: the event is still recorded, with less detail.
+- A message is parsed with the Python standard library, within `max_message_bytes`, on a
+  worker thread. Its attachments are hashed and not opened or decoded beyond their transfer
+  encoding, unless the [malware collection](../malware-collection.md) is enabled: it stores
+  and examines them. Parsing a malformed message cannot fail the connection: the event is
+  still recorded, with less detail.
 - The body preview, headers, links and attachment list in an event are bounded, so
   a message cannot make an event grow without limit.
 - `open_relay: true` makes the server look like a real open relay, which attracts

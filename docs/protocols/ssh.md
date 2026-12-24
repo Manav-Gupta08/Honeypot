@@ -3,8 +3,8 @@
 The `ssh` plugin is an SSH-2 server that looks like OpenSSH on Ubuntu. It records
 the client software, every password and public key offered, and port forwarding
 requests. Logins that the credential rules allow get a shell on the
-[simulated system](../simulated-system.md). Files sent with `scp` are hashed,
-recorded and kept in the session's filesystem.
+[simulated system](../simulated-system.md). Files sent with `scp`, SFTP or as the input of a
+command are hashed, recorded and kept in the session's filesystem.
 
 | Property | Value |
 |---|---|
@@ -12,7 +12,7 @@ recorded and kept in the session's filesystem.
 | Protocol | `ssh` over TCP, default port 2222 |
 | Interaction levels | 2 (credentials are only recorded), 3 (simulated system) |
 | Outbound network | none |
-| Events | `client.identified`, `authentication.attempt`, `authentication.success`, `command.executed`, `file.uploaded`, `service.enumerated`, `protocol.violation`, plus the session and connection events |
+| Events | `client.identified`, `authentication.attempt`, `authentication.success`, `command.executed`, `file.uploaded`, `file.downloaded`, `service.enumerated`, `protocol.violation`, plus the session and connection events |
 
 The level is 3 when any credential rule allows a login and 2 otherwise.
 
@@ -28,7 +28,7 @@ The level is 3 when any credential rule allows a login and 2 otherwise.
 | `host_key_types` | list | `[rsa, ecdsa, ed25519]` | Host keys to offer: `rsa` (3072 bits), `ecdsa` (P-256), `ed25519`. |
 | `host_key_directory` | path | none | Where host keys are kept. Without it, new keys are generated at every start, which returning clients notice. |
 | `banner` | string | none | Text sent before authentication. |
-| `max_upload_bytes` | integer | `8388608` | Bytes of one uploaded file that are hashed and kept (up to 256 MiB). |
+| `max_upload_bytes` | integer | `8388608` | Bytes kept of one file sent with `scp` or as input of a command, and of all files open at once over SFTP (up to 256 MiB). |
 | `system_profile`, `system_profile_path`, `filesystem_quota_bytes`, `max_new_files` | | | See [simulated system](../simulated-system.md#sessions). |
 
 ### Credential rules
@@ -88,15 +88,30 @@ reach through a decoy service.
   returned. Errors are written as non-interactive bash writes them, for example
   `bash: line 1: nosuchtool: command not found`.
 - **Shell without a terminal** (`ssh host < script`). Each line runs as it arrives.
-- **scp uploads** (`scp file host:/tmp/`). The server acts as the receiving end of
-  scp. The command is recorded with the tag `command:upload`. Each file is recorded
-  as a `file.uploaded` event tagged `ssh:scp`, with `filename`, `size` and `sha256`.
-  A file within `max_upload_bytes` is kept in the session's filesystem, so it can
-  be listed, hashed or run afterwards. At most 100 files and 16 directory levels
-  are accepted per transfer. Uploads count towards the instance's
-  `limits.max_bytes_per_session` (default 4 MiB), which ends the connection when it
-  is reached: raise it to receive larger files.
-- **Subsystems** such as SFTP are refused with "subsystem request failed".
+- **scp uploads** (`scp -O file host:/tmp/`, or `scp` before OpenSSH 9). The server acts as
+  the receiving end of scp. The command is recorded with the tag `command:upload`. Each file
+  is recorded as a `file.uploaded` event tagged `ssh:scp`, with `filename`, `size` and
+  `sha256`. A file within `max_upload_bytes` is kept in the session's filesystem, so it can
+  be listed, hashed or run afterwards. At most 100 files and 16 directory levels are
+  accepted per transfer. Uploads count towards the instance's `limits.max_bytes_per_session`
+  (default 4 MiB), which ends the connection when it is reached: raise it to receive larger
+  files.
+- **SFTP** (`sftp host`, and `scp` in current versions of OpenSSH). Clients see the
+  simulated filesystem and can list, read, write, rename and delete in it, create
+  directories and links, and change modes and times. Files are recorded as `file.uploaded`
+  when they are closed and as `file.downloaded` when they are first read. Listing, renaming,
+  deleting, linking and changing modes are recorded as `command.executed`, written like the
+  shell command that does the same. All these events carry the tag `ssh:sftp`. At most 100
+  files can be open at once.
+- **Input for commands** (`ssh host 'cat > /tmp/x' < x`). If a command reads its input, the
+  server waits for the client to send it, up to the limits of the connection, and passes it
+  on. If the command writes it to a file unchanged, it is recorded with that file. Otherwise
+  it is recorded as a `file.uploaded` event tagged `ssh:input` without a file name, for
+  example a script sent to `sh` or an archive sent to `tar`, which the shell does not
+  unpack.
+- **Files written by commands** are recorded at the end of the connection. See [files that
+  commands write](../simulated-system.md#files-that-commands-write).
+- **Other subsystems** are refused with "subsystem request failed".
 
 All channels of one connection share one copy of the filesystem.
 
