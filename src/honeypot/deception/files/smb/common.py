@@ -34,10 +34,12 @@ class Recorder:
         self.session = session
         self._once: set[str] = set()
 
-    def emit(self, event_type: EventType, data: dict[str, object]) -> str | None:
+    def emit(
+        self, event_type: EventType, data: dict[str, object], content: bytes | None = None
+    ) -> str | None:
         if self.session.closed:
             return None
-        return str(self.session.emit(event_type, data).event_id)
+        return str(self.session.emit(event_type, data, content=content).event_id)
 
     def once(self, key: str) -> bool:
         """Return ``True`` the first time ``key`` is seen on this connection."""
@@ -118,6 +120,7 @@ class Recorder:
                 "content_type": content_type,
                 "truncated": truncated,
             },
+            data if event_type is EventType.FILE_UPLOADED else None,
         )
 
 

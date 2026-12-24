@@ -511,6 +511,7 @@ class FTPSession:
                 "sha256": digest.hexdigest(),
                 "truncated": truncated,
             },
+            content=kept,
         )
         if received > limit:
             await self.reply("552 Requested file action aborted. Exceeded storage allocation.")
