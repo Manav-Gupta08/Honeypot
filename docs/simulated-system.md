@@ -93,6 +93,16 @@ honeypots have their own:
 | `filesystem_quota_bytes` | `8388608` | Most bytes one session may write (up to 256 MiB). Writes beyond it fail with `No space left on device`. |
 | `max_new_files` | `2000` | Most files and directories one session may create (up to 100000). |
 
+### Files that commands write
+
+A file that a command writes, such as a program sent as `echo -ne '\x7f\x45...' >> /tmp/x`,
+is recorded as a `file.uploaded` event tagged `shell:written`, with its path, size and hash.
+It is recorded as it was last written, also if it is renamed or deleted afterwards: at the
+end of the connection on SSH, Telnet and in containers, and after each command in the device
+web interface. Empty files, copies of installed programs and account files such as
+`/etc/passwd` are left out, and at most 64 files are recorded at once for each filesystem.
+With [malware collection](malware-collection.md) enabled, the content is kept and analysed.
+
 ## Shell
 
 The shell behaves like bash for the command lines attackers typically send:

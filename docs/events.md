@@ -2,13 +2,13 @@
 
 Every observation is recorded as an event. All events share one envelope. The `data`
 payload depends on the event type and is validated against a fixed model for that
-type. The schema is versioned: this document describes version `1.4`.
+type. The schema is versioned: this document describes version `1.5`.
 
 ## Envelope
 
 | Field | Type | Description |
 |---|---|---|
-| `schema_version` | string | `"1.4"` for events written by this version. Events of versions `1.0` to `1.3` are still read. |
+| `schema_version` | string | `"1.5"` for events written by this version. Events of versions `1.0` to `1.4` are still read. |
 | `event_id` | UUID | Unique id of the event. Used to de-duplicate retried deliveries. |
 | `type` | string | One of the [event types](#event-types). |
 | `timestamp` | string | UTC time with microseconds, in ISO 8601 format. |
@@ -47,7 +47,7 @@ first 100.
 | `authentication.success` | A simulated login is accepted | `method`, `username` |
 | `command.executed` | A command is submitted to a simulated system, or a request to an industrial device | `command`, `working_directory` (nullable), `prompt` (nullable) |
 | `request.received` | An HTTP, CoAP or SSDP request is parsed | `method`, `target`, `path`, `query`, `http_version`, `host`, `user_agent`, `headers` (list of `[name, value]`), `body_size`, `body_sha256`, `body_preview`, `body_truncated` |
-| `file.uploaded` | A client sends a file | `filename`, `size`, `sha256`, `content_type`, `truncated` |
+| `file.uploaded` | A client sends a file, or a command or statement of the client writes one | `filename`, `size`, `sha256`, `content_type`, `truncated` |
 | `file.downloaded` | A client retrieves a file or reads a decoy mail message | same as `file.uploaded` |
 | `protocol.violation` | Input violates the protocol | `reason`, `detail`, `raw_preview` |
 | `exploit.attempt` | A detection rule matches | `category`, `rule_id`, `description`, `confidence` (`low`, `medium`, `high`), `location`, `evidence`, `related_event_id` |
@@ -56,6 +56,7 @@ first 100.
 | `query.received` | A DNS query is answered | `name`, `query_type`, `query_class`, `opcode`, `recursion_desired`, `response_code`, `transaction_id` |
 | `database.query` | A database decoy receives a statement or command | `statement`, `operation`, `database` (nullable), `error` (nullable) |
 | `canary.triggered` | An event contains a [canary token](canary-tokens.md) | `canary`, `kind`, `field`, `issued_by` (nullable), `issued_to` (nullable), `related_event_id` |
+| `sample.collected` | A file went through the [malware collection](malware-collection.md) | `sha256`, `size`, `filename`, `truncated`, `first_seen`, `stored`, `analysis`, `file_type`, `description`, `verdict`, `score`, `families`, `rules`, `indicators`, `related_event_id` |
 | `email.received` | A mail honeypot receives a message | `helo`, `mail_from`, `recipients`, `authenticated_as`, `subject`, `message_id`, `size`, `sha256`, `headers`, `body_preview`, `truncated`, `attachments`, `urls` |
 
 `related_event_id` links a finding to the event that caused it, such as a
@@ -102,6 +103,10 @@ Field notes:
 - `canary.triggered` is described in [canary tokens](canary-tokens.md#the-event).
 - `database.query` is described [below](#database-queries).
 - `email.received` is described [below](#email-messages).
+- `file.uploaded` has no `filename` when the content was sent to a command, not to a file.
+  Its `size` and `sha256` describe the content that the honeypot received; with `truncated`,
+  only the part it kept may be hashed.
+- `sample.collected` is described [below](#collected-samples).
 
 ### Database queries
 
@@ -136,8 +141,36 @@ A mail honeypot records each message it accepts as one `email.received` event:
   if there is none, up to 4096 characters.
 - `attachments` lists up to 50 parts that are not text or that have a file name, with
   their `filename`, `content_type`, `size` and `sha256` after transfer decoding.
-  Their content is not kept.
+  Their content is kept only by the [malware collection](malware-collection.md).
 - `urls` lists up to 50 `http` and `https` links found in the text parts.
+
+### Collected samples
+
+With the [malware collection](malware-collection.md) enabled, each file it takes ends in one
+`sample.collected` event, whether it is new or known:
+
+- The envelope is that of the event that brought the file, so the session and source are the
+  same. `related_event_id` is the id of that event, a `file.uploaded` or `email.received`
+  one.
+- `sha256` and `size` describe the collected content. `truncated` is true if the client sent
+  more than that.
+- `first_seen` is true the first time this content is collected, and `stored` tells whether
+  it is in the quarantine.
+- `analysis` is `completed`, `failed` or `skipped`. It is skipped when the analysis is
+  turned off or the sensor is stopping. The other fields are only set after a completed
+  analysis.
+- `file_type` is a short name such as `elf`, `shell` or `zip`, and `description` a line
+  about the file.
+- `verdict` is `malicious`, `suspicious` or `unknown`, and `score` is from 0 to 100. See
+  [verdicts](malware-collection.md#verdicts).
+- `rules` lists the names of the YARA rules and findings behind the verdict, and `families`
+  the families they name.
+- `indicators` lists addresses, hosts, wallets and keys in the file as `{"type": ...,
+  "value": ...}`. The types are `url`, `domain`, `ip`, `email`, `ssh-key`,
+  `bitcoin-address`, `monero-address` and `ethereum-address`.
+
+The three lists hold at most 50 entries each. The full report is shown by `honeypot samples
+show`.
 
 ### Database logins
 
@@ -162,9 +195,10 @@ username itself. When one matches, it is recorded as `password`; otherwise
 
 ### Ordering
 
-A TCP session always starts with `session.started` and `connection.opened`. It
-always ends with `connection.closed` and `session.ended`. Events of one session are
-delivered in the order they were emitted.
+A TCP session always starts with `session.started` and `connection.opened`. It always ends
+with `connection.closed` and `session.ended`. Events of one session are delivered in the
+order they were emitted. Only `sample.collected` may follow later, because the analysis of a
+file does not hold up the session.
 
 ## Tags
 
@@ -177,18 +211,22 @@ delivered in the order they were emitted.
 | `proxy-request` | HTTP | The request target was an absolute URL (a proxy request). |
 | `command:<kind>` | Honeypots with a [simulated system](simulated-system.md) | What a command line tried to do, for example `command:download` or `command:persistence`. See [command tags](simulated-system.md#command-tags). |
 | `client:<name>` | SSH | The client software, for example `client:openssh` or `client:libssh`. |
-| `ssh:scp` | SSH | A file received through `scp`. |
+| `ssh:scp` | SSH | A file received through the older protocol of `scp`. |
+| `ssh:sftp` | SSH | A file sent or read, or a directory changed, through SFTP, which current versions of `scp` use too. |
+| `ssh:input` | SSH | Content a client sent to a command. |
+| `shell:written` | Honeypots with a [simulated system](simulated-system.md) | A file that commands wrote. |
+| `verdict:<verdict>` | Malware collection | The verdict on a sample: `malicious`, `suspicious` or `unknown`. |
 | `ssh:forwarding` | SSH | A refused port forwarding request. |
 | `dns:<kind>` | DNS | Notable queries and replies, for example `dns:zone-transfer` or `dns:truncated`. See [DNS tags](protocols/dns.md#events). |
 | `vnc:keyboard` | VNC | A line typed on the desktop. See [what is recorded](protocols/vnc.md#what-is-recorded). |
 | `vnc:clipboard` | VNC | Text put on the clipboard. |
-| `database:<kind>` | Database decoys | What a `database.query` did: `read`, `write`, `destruction`, `administration`, `configuration`, `execution`, `file-access`, `recon` or `replication`. |
+| `database:<kind>` | Database decoys | What a `database.query` did: `read`, `write`, `destruction`, `administration`, `configuration`, `execution`, `file-access`, `recon` or `replication`. A `file.uploaded` with `database:file-access` is a file that a statement wrote or was refused to write. |
 
 ## Example
 
 ```json
 {
-  "schema_version": "1.4",
+  "schema_version": "1.5",
   "event_id": "9c6c1f5e-2d0b-4a55-9b1e-3f0f6f0ad3c2",
   "type": "exploit.attempt",
   "timestamp": "YYYY-MM-DDTHH:MM:SS.ffffffZ",

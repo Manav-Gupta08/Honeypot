@@ -100,7 +100,8 @@ where an event does not show them:
 - in text that is cut off, because a body or a value is longer than what events keep,
 - in other encodings, such as base64, compressed data or hashed logins. HTTP Basic logins
   are decoded, so they are covered.
-- in the content of uploaded files, of which only the hash is recorded.
+- in the content of files, which events describe by hash. This includes collected
+  [samples](malware-collection.md).
 
 ## Limitations
 
