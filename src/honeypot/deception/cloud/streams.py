@@ -49,6 +49,20 @@ async def converse(
     ``first`` is a command that leads to the shell, such as ``chroot /mnt sh``. Without a
     terminal, ``encode`` turns output into what is sent.
     """
+    try:
+        return await _converse(shell, stream, terminal=terminal, first=first, encode=encode)
+    finally:
+        shell.report_files()
+
+
+async def _converse(
+    shell: Shell,
+    stream: ByteStream,
+    *,
+    terminal: bool,
+    first: str,
+    encode: Callable[[bytes], bytes],
+) -> int:
     if first:
         output, _ = shell.execute(first)
         await stream.write(to_terminal(output) if terminal else encode(output))

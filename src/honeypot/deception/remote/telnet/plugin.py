@@ -8,6 +8,7 @@ from honeypot.deception.remote.common import open_shell, to_terminal
 from honeypot.deception.remote.telnet.settings import TelnetSettings
 from honeypot.deception.remote.telnet.terminal import TelnetTerminal
 from honeypot.deception.remote.terminal import LineEnd
+from honeypot.deception.shell import Shell
 from honeypot.deception.system import SystemProfile
 from honeypot.network.tcp import TCPConnection
 from honeypot.plugins.base import (
@@ -75,6 +76,13 @@ class TelnetHoneypot(NetworkHoneypot):
             to_terminal(profile.motd(now=session.started_at.timestamp(), users=1).encode())
         )
         shell = open_shell(profile, settings, session, username, interactive=True)
+        try:
+            await self._converse(terminal, shell)
+        finally:
+            shell.report_files()
+
+    @staticmethod
+    async def _converse(terminal: TelnetTerminal, shell: Shell) -> None:
         echo = True
         while True:
             await terminal.write(shell.prompt().encode("utf-8", "surrogateescape"))

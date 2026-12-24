@@ -397,6 +397,7 @@ class ContainerSystem:
                     filesystem.mkdir(mount.target, parents=True)
             except FilesystemError:
                 continue  # The path cannot exist, so nothing appears there.
+        filesystem.take_written()  # Only what the client writes later is of interest.
         return filesystem
 
     def _mount(self, filesystem: VirtualFilesystem, mount: Mount) -> None:

@@ -1,5 +1,6 @@
 """Settings and helpers shared by the remote access honeypots."""
 
+import hashlib
 from typing import Self
 
 from pydantic import Field, model_validator
@@ -77,7 +78,7 @@ def open_shell(
     filesystem: VirtualFilesystem | None = None,
     host: ContainerHost | None = None,
 ) -> Shell:
-    """Create a shell whose commands are reported as events of ``session``."""
+    """Create a shell whose commands and files are reported as events of ``session``."""
 
     def report(record: CommandRecord) -> None:
         if session.closed:
@@ -90,6 +91,19 @@ def open_shell(
             data["prompt"] = record.prompt
         session.emit(EventType.COMMAND_EXECUTED, data, tags=record.tags)
 
+    def report_file(path: str, content: bytes) -> None:
+        if not session.closed:
+            session.emit(
+                EventType.FILE_UPLOADED,
+                {
+                    "filename": path,
+                    "size": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                },
+                tags=["shell:written"],
+                content=content,
+            )
+
     return Shell(
         profile,
         username=username,
@@ -97,6 +111,7 @@ def open_shell(
         client_address=session.source.ip,
         environment=environment,
         on_command=report,
+        on_file=report_file,
         max_bytes=settings.filesystem_quota_bytes,
         max_files=settings.max_new_files,
         filesystem=filesystem,
