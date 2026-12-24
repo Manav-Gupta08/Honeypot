@@ -490,6 +490,7 @@ class HTTPServer:
                     "content_type": content_type,
                     "truncated": request.body_truncated,
                 },
+                content=data,
             )
             for finding in classify_upload(filename, data, "body"):
                 self.emit_finding(session, finding, received)

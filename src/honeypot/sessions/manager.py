@@ -27,6 +27,8 @@ from honeypot.telemetry.events import (
 logger = logging.getLogger(__name__)
 
 Publisher = Callable[[Event], object]
+Collect = Callable[[Event, bytes, str | None], object]
+"""Takes the content of a file, the event that describes it, and the name of the file."""
 
 MAX_CANARIES_PER_SESSION = 64
 """Different canary tokens reported for one session."""
@@ -89,8 +91,13 @@ class Session:
         data: Mapping[str, Any] | None = None,
         *,
         tags: Iterable[str] = (),
+        content: bytes | bytearray | None = None,
     ) -> Event:
-        """Create, validate and publish an event belonging to this session."""
+        """Create, validate and publish an event belonging to this session.
+
+        ``content`` is what a client sent as a file. It is not part of the event, but
+        kept as a sample if the platform collects files.
+        """
         if self._closed:
             raise SessionClosedError(f"session {self.session_id} has ended")
         event = Event(
@@ -108,7 +115,15 @@ class Session:
         )
         self._publish(event)
         self._report_canaries(event)
+        if content:
+            filename = event.data.get("filename")
+            self.collect(event, content, filename if isinstance(filename, str) else None)
         return event
+
+    def collect(self, event: Event, content: bytes | bytearray, filename: str | None) -> None:
+        """Offer content that ``event`` describes, such as one attachment of a message."""
+        if content and self._manager.collect is not None:
+            self._manager.collect(event, bytes(content), filename)
 
     def _publish(self, event: Event) -> None:
         self.event_count += 1
@@ -157,9 +172,14 @@ class Session:
 
 class SessionManager:
     def __init__(
-        self, sensor_id: str, publish: Publisher, canaries: CanaryRegistry | None = None
+        self,
+        sensor_id: str,
+        publish: Publisher,
+        canaries: CanaryRegistry | None = None,
+        collect: Collect | None = None,
     ) -> None:
         self.sensor_id = sensor_id
+        self.collect = collect
         self.canaries = canaries if canaries is not None else CanaryRegistry()
         self._publish = publish
         self._sessions: dict[uuid.UUID, Session] = {}
