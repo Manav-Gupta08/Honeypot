@@ -116,9 +116,11 @@ recorded as `authentication.attempt` with the method `docker-registry` and the r
 `target`.
 
 Files that a client copies into a container or sends as part of a build are recorded as
-`file.uploaded`, at most 20 per archive. An archive that cannot be read, or an image that
-is loaded, is recorded as one file. `file.downloaded` describes the archive that the client
-gets, so its size and hash are not those of the files in it.
+`file.uploaded`, at most 20 per archive. An archive that cannot be read, or an image that is
+loaded, is recorded as one file. `file.downloaded` describes the archive that the client
+gets, so its size and hash are not those of the files in it. Files that commands in a
+container write are recorded as well, see [files that commands
+write](../simulated-system.md#files-that-commands-write).
 
 | Rule id | Event | Meaning |
 |---|---|---|
@@ -164,6 +166,7 @@ The Docker command-line client and the Python library `docker` work, including `
 ## Safety
 
 - Commands never reach a real shell, and nothing is downloaded or executed.
-- Everything is kept in memory. What a source address may keep there is limited by the
-  quotas above, 64 images, 100 remembered commands, 32 networks, 64 volumes and 64 KiB of
-  output for each container.
+- Everything is kept in memory, except for files that the [malware
+  collection](../malware-collection.md) stores if it is enabled. What a source address may
+  keep there is limited by the quotas above, 64 images, 100 remembered commands, 32
+  networks, 64 volumes and 64 KiB of output for each container.

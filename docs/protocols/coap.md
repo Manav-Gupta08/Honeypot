@@ -162,4 +162,5 @@ reports the port as `coap`, and its `coap-resources` script lists every resource
   budget. Notifications are never sent, and proxy targets are never contacted.
 - The state of a source address is one value of at most 1024 bytes for each writable
   resource and one unfinished upload of at most `max_upload_bytes`, for at most
-  `max_tracked_sources` addresses. An upload is hashed and discarded.
+  `max_tracked_sources` addresses. An upload is hashed, handed to the [malware
+  collection](../malware-collection.md) if it is enabled, and discarded.

@@ -150,7 +150,8 @@ detection reports a Siemens S7 PLC.
 ## Safety
 
 - Nothing is connected to real equipment: every value is computed or kept in memory.
-- A loaded block is hashed as it arrives and never kept, interpreted or run.
+- A loaded block is hashed and never interpreted or run. Only the
+  [malware collection](../malware-collection.md) keeps it, if it is enabled.
 - Nothing is sent but answers to the client and, while it loads a block, the requests
   for its parts on the same connection. Connections meant for another network are
   refused.

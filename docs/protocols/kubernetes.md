@@ -12,7 +12,7 @@ out reaches the files of a simulated node.
 | Protocols | `kubernetes`, the API server, over TCP, default port 6443; `kubelet`, the agent of the node, over TCP, default port 10250. Both are HTTPS. |
 | Interaction levels | 3 (simulated system) |
 | Outbound network | none |
-| Events | `request.received`, `command.executed`, `authentication.attempt`, `authentication.success`, `exploit.attempt`, `service.enumerated`, `canary.triggered`, `protocol.violation`, plus the session and connection events |
+| Events | `request.received`, `command.executed`, `file.uploaded`, `authentication.attempt`, `authentication.success`, `exploit.attempt`, `service.enumerated`, `canary.triggered`, `protocol.violation`, plus the session and connection events |
 
 ```yaml
 - plugin: kubernetes
@@ -146,7 +146,9 @@ Commands are recorded as `command.executed`, with the [command
 tags](../simulated-system.md#command-tags). Credentials are recorded as
 `authentication.attempt` with the method `kubernetes-token`, with the name in the token as
 `username` and the token as `password`, or `http-basic`. As clients send them with every
-request, they are recorded once per connection until they change.
+request, they are recorded once per connection until they change. Files that commands in a
+container write are recorded as `file.uploaded`, see [files that commands
+write](../simulated-system.md#files-that-commands-write).
 
 | Rule id | Event | Meaning |
 |---|---|---|
@@ -194,6 +196,8 @@ answer in advance: the server ignores both, so the client stays anonymous. A mad
 
 - Commands never reach a real shell. No image is downloaded, and no webhook or registry is
   contacted.
-- Everything is kept in memory. Besides the quotas above, a source address is limited to 8
-  containers for each pod, 16 KiB of output for each container and 64 KiB of text that a
-  pod takes from secrets and config maps, once for variables and once for files.
+- Everything is kept in memory, except for files that the [malware
+  collection](../malware-collection.md) stores if it is enabled. Besides the quotas above, a
+  source address is limited to 8 containers for each pod, 16 KiB of output for each
+  container and 64 KiB of text that a pod takes from secrets and config maps, once for
+  variables and once for files.

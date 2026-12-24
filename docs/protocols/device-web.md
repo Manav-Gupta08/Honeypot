@@ -147,11 +147,11 @@ and the configuration.
 
 ## Events
 
-Every request is recorded as a `request.received` event, and all the detection rules
-of [the HTTP honeypot](http.md#detection-rules) apply. A command line that ran is a
-`command.executed` event with [command tags](../simulated-system.md#command-tags).
-The method of a login is `form` or `http-basic`. Every uploaded file is recorded with its
-hash.
+Every request is recorded as a `request.received` event, and all the detection rules of [the
+HTTP honeypot](http.md#detection-rules) apply. A command line that ran is a
+`command.executed` event with [command tags](../simulated-system.md#command-tags). The
+method of a login is `form` or `http-basic`. Every uploaded file is recorded with its hash,
+and so are [files that commands write](../simulated-system.md#files-that-commands-write).
 
 These rules are added, besides the ones for known exploits, which have the category
 `command_injection` and high confidence:
@@ -183,8 +183,9 @@ default password.
 - Commands run in the simulated shell, a set of Python functions on an in-memory
   filesystem. No process is started, and `ping`, `wget`, `tftp` and the others contact
   nobody.
-- Uploaded files are hashed and never stored. Files that commands write stay in memory,
-  within `filesystem_quota_bytes`.
+- Uploaded files are hashed, and stored only by the [malware
+  collection](../malware-collection.md) if it is enabled. Files that commands write stay in
+  memory, within `filesystem_quota_bytes`.
 - Values an attacker saves are cut to 256 characters and escaped on every page.
 - At most `max_tracked_sources` addresses are remembered, with at most 8 logins, 8
   users and the device's own settings each.
