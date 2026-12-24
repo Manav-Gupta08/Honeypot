@@ -8,7 +8,7 @@ up a development environment and what a change needs before it can be merged.
 - **Security first.** Read [SECURITY.md](SECURITY.md). A change must not:
   - execute or evaluate attacker input,
   - add outbound network activity,
-  - store uploaded content,
+  - store uploaded content anywhere but in the quarantine of the malware collection,
   - remove a resource limit.
 
   Never weaken a security check to make a test pass.

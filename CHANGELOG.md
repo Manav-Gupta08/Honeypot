@@ -145,6 +145,25 @@ All notable changes to this project are documented in this file. The format foll
   versions 1.0 and 1.1 are still read.
 - Dependency on `cryptography` for the TLS certificates of the MySQL and PostgreSQL
   honeypots.
+- Malware collection, off by default: files that attackers upload, write with commands or
+  attach to mail are kept encoded in a quarantine with limits on number, size, source
+  address and free disk space. `honeypot run --collect` turns it on without a configuration
+  file.
+- Static analysis of collected files, each in a locked-down process of its own: hashes, file
+  type, ELF and PE details, import hashes, archives and encoded parts, indicators of
+  compromise, 47 built-in YARA rules and the operator's own, and a verdict with its
+  evidence.
+- `honeypot samples` commands to list, show, export, delete, rescan and analyse files.
+  Samples that contain each other or share imports, indicators or a source are shown as
+  related.
+- Event schema 1.5: the `sample.collected` event. Events of versions 1.0 to 1.4 are still
+  read.
+- SFTP in the SSH honeypot, which current versions of `scp` use, on the simulated
+  filesystem.
+- Files sent to a command over SSH (`ssh host 'cat > x' < x`) reach the command and are
+  recorded.
+- Files that commands write in a simulated shell, and files that MySQL, PostgreSQL and Redis
+  statements write or are refused to write, are recorded as `file.uploaded` events.
 
 ### Changed
 

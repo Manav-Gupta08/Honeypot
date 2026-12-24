@@ -41,28 +41,28 @@ and a compromised operator account.
 
 These properties are enforced in code and covered by automated tests.
 
-- **Nothing is executed.** No input is passed to a shell, interpreter, template
-  engine, deserializer or `eval`. XML is parsed only after documents that declare a
-  DOCTYPE or entities are rejected. The simulated shell of SSH, Telnet, FTP, the
-  device web interface, Docker and Kubernetes is a parser and a set of Python functions working on an in-memory filesystem: it never
-  starts a process or touches a real file, and arithmetic, globbing and text tools
-  are written so that no input makes them slow. The database honeypots keep their
-  data in memory: `COPY ... PROGRAM`, user-defined functions, Redis modules and Lua
-  scripts, MongoDB and Elasticsearch scripts are recorded and never run, and their
-  file functions work on files that exist only in memory. A mail message is parsed
-  by the standard library and summarised; its attachments are hashed and never
-  opened. The POP3 and IMAP decoy mailboxes are built from the configuration, never
-  from client input, and `APPEND` is refused. The SMB honeypot refuses every RPC
-  interface but the server service, which only lists the configured shares, so the
-  service control manager, task scheduler and registry are never reached. The RDP
-  honeypot refuses every login, so no desktop, drive or other channel is ever opened,
-  and the VNC desktop is a single colour on which keystrokes and clipboard text are
-  only recorded. MQTT messages and CoAP requests are recorded and control
-  nothing: a changed CoAP resource is a value in memory. The Modbus, S7comm and BACnet
-  honeypots control no equipment: their process is computed, and program blocks loaded
-  over S7comm are never interpreted. The Docker and Kubernetes honeypots use no container
-  engine: a container is an in-memory filesystem and the simulated shell, and the host that
-  an escaped container reaches is simulated as well.
+- **Nothing is executed.** No input is passed to a shell, interpreter, template engine,
+  deserializer or `eval`. XML is parsed only after documents that declare a DOCTYPE or
+  entities are rejected. The simulated shell of SSH, Telnet, FTP, the device web interface,
+  Docker and Kubernetes is a parser and a set of Python functions working on an in-memory
+  filesystem: it never starts a process or touches a real file, and arithmetic, globbing and
+  text tools are written so that no input makes them slow. The database honeypots keep their
+  data in memory: `COPY ... PROGRAM`, user-defined functions, Redis modules and Lua scripts,
+  MongoDB and Elasticsearch scripts are recorded and never run, and their file functions
+  work on files that exist only in memory. A mail message is parsed by the standard library
+  and summarised; its attachments are hashed and never opened, unless malware collection is
+  on, which examines them as described below. The POP3 and IMAP decoy mailboxes are built
+  from the configuration, never from client input, and `APPEND` is refused. The SMB honeypot
+  refuses every RPC interface but the server service, which only lists the configured
+  shares, so the service control manager, task scheduler and registry are never reached. The
+  RDP honeypot refuses every login, so no desktop, drive or other channel is ever opened,
+  and the VNC desktop is a single colour on which keystrokes and clipboard text are only
+  recorded. MQTT messages and CoAP requests are recorded and control nothing: a changed CoAP
+  resource is a value in memory. The Modbus, S7comm and BACnet honeypots control no
+  equipment: their process is computed, and program blocks loaded over S7comm are never
+  interpreted. The Docker and Kubernetes honeypots use no container engine: a container is
+  an in-memory filesystem and the simulated shell, and the host that an escaped container
+  reaches is simulated as well.
 - **No real credentials.** The keys, tokens and passwords that the cloud honeypots hand out
   are random, made for each source address and valid nowhere else. The cloud metadata
   honeypot never asks the metadata service of the machine it runs on.
@@ -83,17 +83,27 @@ These properties are enforced in code and covered by automated tests.
   changed DNS servers are only shown. The Docker honeypot pulls no images and fetches no
   build contexts, and the Kubernetes honeypot calls no webhooks. Plugins must declare outbound network needs in their metadata,
   and none of the built-in plugins does.
-- **Uploads are not stored.** An uploaded file is recorded as its SHA-256 hash, size
-  and name, an HTTP request keeps a bounded preview of its body, and an email message
-  keeps its headers, a bounded text preview, its links and a hash of each attachment. File content is
-  never written to disk. Files sent over SSH or FTP are kept
-  in the session's in-memory filesystem, within a per-session quota, and discarded
-  when the connection ends. Files sent over SMB are kept in the connection's copy of
-  the shares in the same way. Files that commands injected into the device web interface
-  write are kept in memory for each source address, within a quota. Program blocks loaded
-  over S7comm are hashed as they arrive and not kept. Objects uploaded to the S3 honeypot
-  and files copied into containers are kept in memory for each source address, within a
-  quota.
+- **Uploads are not stored unless you ask for it.** Malware collection is off by default.
+  Without it, an uploaded file is recorded as its SHA-256 hash, size and name, an HTTP
+  request keeps a bounded preview of its body, and an email message keeps its headers, a
+  bounded text preview, its links and a hash of each attachment. File content is not written
+  to disk. Files sent over SSH or FTP are kept in the session's in-memory filesystem, within
+  a per-session quota, and discarded when the connection ends. Files sent over SMB are kept
+  in the connection's copy of the shares in the same way. Files that commands injected into
+  the device web interface write are kept in memory for each source address, within a quota.
+  Program blocks loaded over S7comm are hashed as they arrive and not kept. Objects uploaded
+  to the S3 honeypot and files copied into containers are kept in memory for each source
+  address, within a quota.
+- **Collected malware cannot run.** With malware collection on, files are stored under their
+  hash, encoded, with mode `0600` in a directory with mode `0700`, and never under a name an
+  attacker chose. Number, size and total size are limited, also for each source address, and
+  nothing is stored when the disk is nearly full. The analysis only reads a file. It runs in
+  a process of its own for each file, which gives up the right to open files and sockets, to
+  start processes and to write to disk before it looks at the content, and has limits on
+  memory and time. Its report is validated like input from outside. Archives are opened in
+  memory with limits on depth, number and size. Samples, hashes and reports are not sent to
+  anyone. `honeypot samples export` is the only way to get the original file back, and it
+  never makes it executable.
 - **Bounded resources.** Each listener enforces limits on:
   - total connections,
   - connections per source,
@@ -166,13 +176,22 @@ The code cannot enforce everything. When deploying:
 7. **Keep SSH host keys private.** Store `host_key_directory` outside anything a decoy
    service can reach, and keep the real SSH server on another port restricted to
    trusted addresses.
-8. **Plant only made-up values.** Canary tokens, decoy buckets, secrets and startup scripts
+8. **Handle collected malware with care.** If you turn on malware collection, keep the
+   quarantine off shares and out of ordinary backups, define a retention period, and export
+   samples only on a machine made for examining them. Files may contain personal data stolen
+   elsewhere. Run the sensor as an unprivileged user: one of the limits on the analysis does
+   not apply to root. See [malware collection](docs/malware-collection.md#safety).
+9. **Plant only made-up values.** Canary tokens, decoy buckets, secrets and startup scripts
    are shown to attackers. Never put a real credential into them, never mount a real
    Docker socket into the honeypot's container, and do not redirect the metadata address of
    a real cloud instance to the honeypot.
 
 ## Known limitations
 
+- The analysis process is limited by resource limits, not by a separate user, namespace or
+  system call filter: it could still read what it has open and use processor time until it
+  is stopped. The deployment guide adds those barriers around the whole sensor.
+- Collected files are analysed but not run, so what a program does is not observed.
 - Interaction level 4 (isolated real environment) is not implemented yet. Plugins
   that execute untrusted code are only accepted at level 4.
 - There is no management API yet, so authentication, role-based access control and

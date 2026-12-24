@@ -11,7 +11,8 @@ means writing protocol behaviour, not infrastructure.
 > **Status: early development.** The platform core and honeypots for HTTP/HTTPS,
 > SSH, Telnet, FTP, SMTP, POP3, IMAP, SMB, RDP, VNC, MQTT, CoAP, UPnP, DNS,
 > device web interfaces, Modbus, S7comm, BACnet, cloud metadata, S3, Docker, Kubernetes,
-> MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested.
+> MySQL, PostgreSQL, Redis, MongoDB and Elasticsearch are implemented and tested, and so
+> is the collection and static analysis of the files attackers send.
 > Further protocols, analytics, a dashboard and distributed deployment are planned;
 > see the [roadmap](docs/roadmap.md). Only features described as implemented below
 > exist.
@@ -27,7 +28,7 @@ means writing protocol behaviour, not infrastructure.
   used for amplification. TLS is supported on TCP.
 - **Sessions.** Every interaction belongs to a session with a stable id, and every
   event carries the session's context.
-- **Event pipeline.** A versioned, validated event schema with 18 event types. Events
+- **Event pipeline.** A versioned, validated event schema with 19 event types. Events
   go through a non-blocking bounded queue with de-duplication, enrichment, batching
   and retries. They are delivered to console, JSON Lines and SQLite sinks.
 - **HTTP honeypot** (interaction levels 1 and 2):
@@ -42,8 +43,8 @@ means writing protocol behaviour, not infrastructure.
   - Recognises reconnaissance, proxy probes and common scanning tools.
 - **SSH honeypot** (levels 2 and 3): looks like OpenSSH on Ubuntu, records client
   software, passwords, public keys and port forwarding requests, and gives allowed
-  logins a simulated shell. Files sent with `scp` are hashed and kept for the
-  session.
+  logins a simulated shell. Files sent with `scp` or SFTP, or piped into a command, are
+  hashed and kept for the session.
 - **Telnet honeypot** (levels 2 and 3): a Linux login prompt with the same
   simulated shell.
 - **FTP honeypot** (levels 2 and 3): looks like vsftpd, with passive transfers,
@@ -137,15 +138,20 @@ means writing protocol behaviour, not infrastructure.
   and Kubernetes: an Ubuntu server, a BusyBox device or a container, with an in-memory
   filesystem and a shell with over 100 commands written in Python. Every command line is
   recorded and tagged by intent, such as download, persistence or evasion.
+- **Malware collection**, off by default. Files that attackers upload, write with commands
+  or attach to mail are kept in a quarantine, encoded so that they cannot be run. Each is
+  analysed without running it, in a locked-down process of its own: file type, ELF and PE
+  details, what archives contain, addresses and wallets, and 47 YARA rules plus your own.
+  The report gives a verdict with the evidence for it, and shows which samples are related.
 - **Command-line interface** to run honeypots, validate configuration, inspect
-  plugins, browse recorded sessions and events, and check health.
+  plugins, browse recorded sessions, events and samples, and check health.
 - **Container image** that runs as a non-root user on a read-only filesystem.
 
-Nothing an attacker sends is executed, fetched, resolved or stored as a file. Uploads
-are recorded as a hash and a short preview. Files sent over SSH, FTP or SMB are kept
-in memory until the connection ends, never on disk. The database and cloud honeypots
-keep their data in memory: scripts, programs, libraries and container images they are
-asked to run are recorded and never run.
+Nothing an attacker sends is executed, fetched or resolved. Unless you turn on malware
+collection, no file they send is stored either: uploads are recorded as a hash and a short
+preview, and files sent over SSH, FTP or SMB are kept in memory until the connection ends.
+The database and cloud honeypots keep their data in memory: scripts, programs, libraries and
+container images they are asked to run are recorded and never run.
 
 ## Quick start
 
@@ -176,6 +182,14 @@ $ uv run honeypot config validate configs/honeypot.yaml
 $ uv run honeypot run --config configs/honeypot.yaml
 ```
 
+To keep and examine the files attackers send, read about [malware
+collection](docs/malware-collection.md) and add `--collect`:
+
+```console
+$ uv run honeypot run ssh --collect
+$ uv run honeypot samples list
+```
+
 To run it as a hardened container:
 
 ```console
@@ -189,13 +203,19 @@ untrusted network.
 
 | Command | Purpose |
 |---|---|
-| `honeypot run [NAME...] [--config FILE] [--listen HOST:PORT]` | Run honeypots in the foreground until SIGINT or SIGTERM |
+| `honeypot run [NAME...] [--config FILE] [--listen HOST:PORT] [--collect]` | Run honeypots in the foreground until SIGINT or SIGTERM |
 | `honeypot config validate FILE` | Validate a configuration, including plugin settings and profiles |
 | `honeypot plugins list` | List installed plugins |
 | `honeypot plugins show PLUGIN` | Show a plugin's metadata and settings schema |
 | `honeypot sessions list [--honeypot NAME] [--source-ip IP]` | List recorded sessions |
 | `honeypot sessions show SESSION_ID` | Show the timeline of one session (an id prefix is enough) |
 | `honeypot events list [--type TYPE] [--source-ip IP] [--json]` | List recorded events |
+| `honeypot samples list [--verdict VERDICT] [--type TYPE] [--json]` | List collected files |
+| `honeypot samples show SHA256` | Show the analysis of a file, where it came from and related ones (a hash prefix is enough) |
+| `honeypot samples export SHA256 FILE` | Write the original content of a sample to a file |
+| `honeypot samples delete SHA256...` | Delete samples |
+| `honeypot samples rescan` | Analyse samples again after the rules changed |
+| `honeypot samples analyze FILE...` | Analyse any files without collecting them |
 | `honeypot health --status-file FILE` | Exit 0 if the engine is running and healthy |
 
 The `sessions` and `events` commands read the SQLite database given by `--database`,
@@ -232,6 +252,7 @@ or by the SQLite sink of `--config`, and open it read-only. Exit codes: `0` succ
 | [Docker honeypot](docs/protocols/docker.md) | Containers, builds, escapes and the container rules |
 | [Kubernetes honeypot](docs/protocols/kubernetes.md) | The API server, the kubelet, pods and access |
 | [Canary tokens](docs/canary-tokens.md) | Planting made-up values and recognising stolen ones |
+| [Malware collection](docs/malware-collection.md) | The quarantine, static analysis, YARA rules and working with samples |
 | [DNS honeypot](docs/protocols/dns.md) | Zones, answers and the amplification guard |
 | [MySQL honeypot](docs/protocols/mysql.md) | Logins, SQL, file access and attack detection |
 | [PostgreSQL honeypot](docs/protocols/postgresql.md) | Logins, SQL, `COPY ... PROGRAM` and attack detection |
