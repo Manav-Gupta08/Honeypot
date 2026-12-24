@@ -175,6 +175,34 @@ class CanaryTokenConfig(StrictModel):
     kind: Literal["credential", "url", "hostname", "document", "other"] = "credential"
 
 
+class AnalysisConfig(StrictModel):
+    """Static analysis of collected files, each in a process of its own."""
+
+    enabled: bool = True
+    timeout_seconds: float = Field(default=30.0, ge=1, le=600)
+    memory_mb: int = Field(default=512, ge=128, le=16_384)
+    """Most memory the analysis of one file may use."""
+    rules: tuple[ResolvedPath, ...] = Field(default=(), max_length=256)
+    """YARA rule files, or directories of them, to use besides the built-in rules."""
+
+
+class CollectionConfig(StrictModel):
+    """Keeps the files that attackers upload. Off unless enabled."""
+
+    enabled: bool = False
+    directory: ResolvedPath = Field(default=Path("quarantine"), validate_default=True)
+    max_sample_bytes: int = Field(default=32 * 1024 * 1024, ge=1024, le=1024**3)
+    max_samples: int = Field(default=10_000, ge=1, le=10_000_000)
+    max_total_bytes: int = Field(default=1024**3, ge=1024, le=1024**4)
+    max_bytes_per_source: int = Field(default=64 * 1024 * 1024, ge=1024, le=1024**4)
+    """Most quarantined content that one source address was the first to send."""
+    min_free_bytes: int = Field(default=512 * 1024 * 1024, ge=0, le=1024**4)
+    """Nothing is stored once the disk has less room than this."""
+    retention_days: int | None = Field(default=None, ge=1, le=36_500)
+    """Content not seen for this long is deleted. Its report is kept."""
+    analysis: AnalysisConfig = Field(default_factory=AnalysisConfig)
+
+
 class HealthConfig(StrictModel):
     interval_seconds: float = Field(default=30.0, ge=1, le=3600)
     status_file: ResolvedPath | None = None
@@ -186,6 +214,7 @@ class AppConfig(StrictModel):
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
     health: HealthConfig = Field(default_factory=HealthConfig)
+    collection: CollectionConfig = Field(default_factory=CollectionConfig)
     canary_tokens: tuple[CanaryTokenConfig, ...] = Field(default=(), max_length=256)
     honeypots: tuple[HoneypotInstanceConfig, ...] = ()
 
