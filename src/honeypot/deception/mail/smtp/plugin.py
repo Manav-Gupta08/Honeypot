@@ -11,13 +11,13 @@ import hashlib
 import os
 import re
 import ssl
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 
 from honeypot.common.errors import PluginError
 from honeypot.common.text import decode_bytes
 from honeypot.deception.auth import is_allowed, record_login
 from honeypot.deception.database.keys import CertificateSpec, server_tls_context
-from honeypot.deception.mail.message import parse_message
+from honeypot.deception.mail.message import Attachment, parse_message
 from honeypot.deception.mail.smtp.settings import SMTPSettings
 from honeypot.network.stream import (
     ByteStream,
@@ -109,10 +109,18 @@ class SMTPSession:
     async def reply(self, text: str) -> None:
         await self.stream.write(text.encode("utf-8", "replace") + b"\r\n")
 
-    def _emit(self, event_type: EventType, data: dict[str, object]) -> str | None:
+    def _emit(
+        self,
+        event_type: EventType,
+        data: dict[str, object],
+        attachments: Iterable[Attachment] = (),
+    ) -> str | None:
         if self.session.closed:
             return None
-        return str(self.session.emit(event_type, data).event_id)
+        event = self.session.emit(event_type, data)
+        for item in attachments:
+            self.session.collect(event, item.data, item.filename)
+        return str(event.event_id)
 
     def _violation(self, reason: str, detail: str | None = None, raw: bytes = b"") -> None:
         data: dict[str, object] = {"reason": reason, "detail": detail}
@@ -436,6 +444,7 @@ class SMTPSession:
                 ],
                 "urls": parsed.urls,
             },
+            parsed.attachments,
         )
         if smuggled:
             self._finding(

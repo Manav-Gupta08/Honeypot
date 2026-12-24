@@ -28,6 +28,7 @@ class Attachment:
     content_type: str
     size: int
     sha256: str
+    data: bytes = field(repr=False)
 
 
 @dataclass
@@ -96,6 +97,7 @@ def parse_message(raw: bytes) -> ParsedMessage:
                             content_type,
                             len(payload),
                             hashlib.sha256(payload).hexdigest(),
+                            payload,
                         )
                     )
                 continue
