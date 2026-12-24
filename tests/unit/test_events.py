@@ -134,10 +134,9 @@ def test_source_network_classification_is_idempotent() -> None:
 
 
 def test_older_schema_versions_are_still_accepted() -> None:
-    assert SCHEMA_VERSION == "1.4"
-    assert make_event(schema_version="1.0").schema_version == "1.0"
-    assert make_event(schema_version="1.1").schema_version == "1.1"
-    assert make_event(schema_version="1.2").schema_version == "1.2"
+    assert SCHEMA_VERSION == "1.5"
+    for version in ("1.0", "1.1", "1.2", "1.3", "1.4"):
+        assert make_event(schema_version=version).schema_version == version
     with pytest.raises(ValidationError):
         make_event(schema_version="2.0")
 

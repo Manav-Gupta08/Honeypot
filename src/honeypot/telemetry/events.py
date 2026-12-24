@@ -29,14 +29,16 @@ from pydantic import (
 from honeypot.common.text import truncate
 from honeypot.common.timeutil import utc_now
 
-SCHEMA_VERSION: Final = "1.4"
-SchemaVersion = Literal["1.0", "1.1", "1.2", "1.3", "1.4"]
-"""Versions this release reads. Versions 1.1 to 1.4 only add optional fields and event
+SCHEMA_VERSION: Final = "1.5"
+SchemaVersion = Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"]
+"""Versions this release reads. Versions 1.1 to 1.5 only add optional fields and event
 types."""
 MAX_HEADERS = 100
 MAX_RECIPIENTS = 100
 MAX_ATTACHMENTS = 50
 MAX_URLS = 50
+MAX_SAMPLE_RULES = 50
+MAX_SAMPLE_INDICATORS = 50
 
 
 def _clip(limit: int) -> Callable[[str], str]:
@@ -74,6 +76,7 @@ class EventType(StrEnum):
     DATABASE_QUERY = "database.query"
     EMAIL_RECEIVED = "email.received"
     CANARY_TRIGGERED = "canary.triggered"
+    SAMPLE_COLLECTED = "sample.collected"
 
 
 class Transport(StrEnum):
@@ -265,6 +268,41 @@ class CanaryTriggeredData(_Payload):
     related_event_id: uuid.UUID
 
 
+class SampleIndicatorData(_Payload):
+    type: ShortText
+    value: Text
+
+
+class SampleCollectedData(_Payload):
+    sha256: Sha256
+    """Hash of the collected content, which is all that was received unless truncated."""
+    size: int = Field(ge=0)
+    filename: Text | None = None
+    truncated: bool = False
+    first_seen: bool
+    """Whether this content was collected for the first time."""
+    stored: bool
+    """Whether the content is in the quarantine."""
+    analysis: Literal["completed", "failed", "skipped"]
+    """The fields below are only set by a completed analysis."""
+    file_type: ShortText | None = None
+    description: Text | None = None
+    verdict: Literal["malicious", "suspicious", "unknown"] | None = None
+    score: int | None = Field(default=None, ge=0, le=100)
+    families: Annotated[list[ShortText], AfterValidator(lambda v: v[:MAX_SAMPLE_RULES])] = Field(
+        default_factory=list
+    )
+    rules: Annotated[list[ShortText], AfterValidator(lambda v: v[:MAX_SAMPLE_RULES])] = Field(
+        default_factory=list
+    )
+    """Names of the YARA rules and findings behind the verdict."""
+    indicators: Annotated[
+        list[SampleIndicatorData], AfterValidator(lambda v: v[:MAX_SAMPLE_INDICATORS])
+    ] = Field(default_factory=list)
+    related_event_id: uuid.UUID
+    """The event that recorded how the content arrived."""
+
+
 PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.CONNECTION_OPENED: ConnectionOpenedData,
     EventType.CONNECTION_CLOSED: ConnectionClosedData,
@@ -284,6 +322,7 @@ PAYLOAD_MODELS: Final[dict[EventType, type[BaseModel]]] = {
     EventType.DATABASE_QUERY: DatabaseQueryData,
     EventType.EMAIL_RECEIVED: EmailReceivedData,
     EventType.CANARY_TRIGGERED: CanaryTriggeredData,
+    EventType.SAMPLE_COLLECTED: SampleCollectedData,
 }
 
 

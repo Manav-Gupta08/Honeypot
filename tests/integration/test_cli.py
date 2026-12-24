@@ -1,11 +1,10 @@
-import argparse
 import json
 import uuid
 from pathlib import Path
 
 import pytest
 
-from honeypot.cli import EXIT_FAILURE, EXIT_OK, EXIT_USAGE, _run_config, main
+from honeypot.cli import EXIT_FAILURE, EXIT_OK, EXIT_USAGE, _run_config, build_parser, main
 from honeypot.common.timeutil import format_timestamp, utc_now
 from honeypot.plugins.registry import create_registry
 from honeypot.storage.sqlite import SqliteStore
@@ -121,7 +120,7 @@ def test_run_usage_errors(capsys: pytest.CaptureFixture[str]) -> None:
 )
 def test_run_listen_sets_one_address(plugin: str, protocols: set[str]) -> None:
     registry = create_registry(include_entry_points=False)
-    args = argparse.Namespace(config=None, names=[plugin], listen="127.0.0.1:4450")
+    args = build_parser().parse_args(["run", plugin, "--listen", "127.0.0.1:4450"])
     config = _run_config(args, registry)
     (planned,) = registry.plan(config.enabled_honeypots(), base_dir=config.base_dir)
     served = {
@@ -166,7 +165,7 @@ def test_events_list_filters(database: Path, capsys: pytest.CaptureFixture[str])
     assert [record["type"] for record in records] == ["session.started", "request.received"]
     record = records[1]
     assert record["source"]["ip"] == "198.51.100.7"
-    assert record["schema_version"] == "1.4"
+    assert record["schema_version"] == "1.5"
 
 
 def test_events_list_reads_database_from_config(

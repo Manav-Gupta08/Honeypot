@@ -67,6 +67,12 @@ def summarize(event: Event) -> str:
             text = f"{data['canary']} in {data['field']}"
             if data.get("issued_to") is not None:
                 text += f", issued to {data['issued_to']}"
+        case EventType.SAMPLE_COLLECTED:
+            text = f"{data['verdict'] or data['analysis']} sha256={data['sha256']}"
+            if data.get("description") is not None:
+                text += f" {data['description']}"
+            if data["families"] or data["rules"]:
+                text += f" [{', '.join([*data['families'], *data['rules']])}]"
         case _:
             text = ""
     return escape_control(truncate(text, _SUMMARY_LIMIT))
