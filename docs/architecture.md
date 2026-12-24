@@ -92,7 +92,17 @@ complexity, failure modes and debugging cost before there is a need for them.
                         console          JSON Lines       SQLite (storage/)
                                                             |
                                                   CLI: sessions, events
+                                                            |
+                                              CLI: investigations (analysis/)
+                                                            |
+                                              CLI: intelligence, --enrich
+                                                (threat_intelligence/)
+                                                            |
+                                                 services, only if listed
 ```
+
+The commands at the bottom right are programs of their own that read what was stored. They
+are not part of a running sensor.
 
 ## Modules
 
@@ -105,6 +115,8 @@ complexity, failure modes and debugging cost before there is a need for them.
 | `honeypot.sessions` | Session lifecycle, event emission and the registry of canary tokens |
 | `honeypot.collection` | The collector that takes files from sessions, the quarantine, the index of samples and the `samples` commands |
 | `honeypot.malware_analysis` | File types, ELF and PE details, archives, indicators, YARA rules and verdicts, the process that analyses a sample and the code that starts it |
+| `honeypot.analysis` | Summaries of sessions, the links between them, behaviours, the ATT&CK mapping, scores and the `investigations` commands |
+| `honeypot.threat_intelligence` | What may be shared, the HTTPS client, lookups and feeds, the database of answers and indicators, STIX export and the `intelligence` commands |
 | `honeypot.network` | TCP and UDP listeners, admission control, TLS, framed reading and TLS started mid-connection, and the bridge that runs asyncio protocol libraries over a listener's connections |
 | `honeypot.plugins` | Plugin contract, `NetworkHoneypot` base class, registry |
 | `honeypot.core` | Engine, health reporting, logging setup |
@@ -127,7 +139,8 @@ complexity, failure modes and debugging cost before there is a need for them.
 Dependencies point downwards in the diagram. `common` depends on nothing. `telemetry`
 does not know about plugins. Plugins do not know about the pipeline, storage or the
 collection: they hand content to their session. `malware_analysis` knows nothing of the rest
-but `common`, and can be used by itself.
+but `common`, and can be used by itself. `analysis` and `threat_intelligence` know events,
+storage and configuration, but no plugin, and only the command line uses them.
 
 ## Lifecycle
 
@@ -235,12 +248,11 @@ with template files, not code. New decoys need no programming, and their content
 be reviewed, so profiles stay consistent. Variables are escaped for the content type
 they are rendered into.
 
-**D10. Rule-based detection with bounded patterns.** Web attack classification uses
-named rules, each with a category, a confidence level and an evidence excerpt, so
-every finding is explainable. Every pattern is written to run in linear time and is
-tested against adversarial input.
-*Consequence:* detection is signature-based. Behavioural analytics are planned as a
-separate layer on top of the events.
+**D10. Rule-based detection with bounded patterns.** Web attack classification uses named
+rules, each with a category, a confidence level and an evidence excerpt, so every finding is
+explainable. Every pattern is written to run in linear time and is tested against
+adversarial input. *Consequence:* detection is signature-based. What several requests or
+sessions show together is left to a separate layer on top of the events (D32).
 
 **D11. Strict, immutable configuration.** Configuration is validated in full before
 anything starts and cannot change while running. Typos fail loudly instead of
@@ -418,6 +430,34 @@ addresses attackers choose could be used against others, and tells them that it 
 *Consequence:* most droppers are collected and their next stage is not. Its address is
 recorded, so an analyst can decide to get it elsewhere.
 
+**D32. Analysis on demand, outside of the sensor.** Links between sessions are often clear
+only hours later, and rules improve. Investigations are therefore computed from the recorded
+events when somebody asks, and not stored. The sensor stays simple, an attacker has no
+further code to attack in it, and new rules apply to old events. *Consequence:* a command
+reads all events of a period each time, which takes seconds for some hundred thousand. There
+are no alerts. A dashboard over many sensors will need stored results.
+
+**D33. An address links nothing by itself.** Many clients share addresses, and addresses
+change hands, so grouping by address alone would put strangers into one story. Sessions are
+linked by a key, a file, a server, a token or, for one address, by the same behaviour or by
+being close in time. Each link has reasons and a confidence, and what very many sources
+share is ignored. *Consequence:* one attacker who uses several addresses and tools appears
+in several investigations. That is an incomplete picture, but not a wrong one.
+
+**D34. Scores as sums of named factors.** A learned model would need labelled data that does
+not exist here, and could not say why. A score adds a weight for each behaviour, reduced
+when it is uncertain, and lists the events behind it. Repetition does not raise it, so a
+scanner gains nothing by being noisy. *Consequence:* the weights are judgements. The score
+orders investigations and is no probability, and what services say does not change it.
+
+**D35. Services are asked by commands, never by the sensor.** A honeypot that connects to
+the outside could be used against others and reveals itself. Lookups also tell a service,
+and those it shares with, what was seen. So only commands that a person or a timer starts
+connect to services, each type of indicator must be allowed for each service, and what could
+describe the operator is held back. Feeds are downloaded and compared locally.
+*Consequence:* events hold no verdicts of services, and enrichment works best on a second
+machine.
+
 ## Interaction levels
 
 | Level | Meaning | Status |
@@ -459,7 +499,7 @@ intelligence layer:
   - threat intelligence enrichment,
   - risk scoring with traceable evidence.
 
-  *Planned.*
+  *Implemented as commands on the database of one sensor.*
 - **Dashboard:** investigation views over real backend data. *Planned.*
 - **Distributed deployment:** many sensors reporting to one central service. *Planned.*
 
@@ -473,8 +513,8 @@ intelligence layer:
   long as the connection.
 - Collected files are not run, so their behaviour is not observed, and files that attackers
   try to download are not collected.
-- Detection is signature-based and works on single requests. Correlation across
-  requests and protocols is not implemented yet.
+- Detection is signature-based and works on single requests. Investigations look at several
+  sessions together, but only when a command is run, and only at one database.
 - The SQL engine has no recursive common table expressions, window functions,
   stored procedures or triggers, and `ROLLBACK` ends a transaction without undoing
   its changes.
